@@ -55,7 +55,7 @@ nsis:
   # 注册缩略图/预览/属性处理器（HKCU 每用户，无需管理员），卸载时清理
   include: build/installer.nsh
 mac:
-  icon: build/icon.png
+  icon: build/icon.icns
   category: public.app-category.graphics-design
   target: [dmg]
   extendInfo:
