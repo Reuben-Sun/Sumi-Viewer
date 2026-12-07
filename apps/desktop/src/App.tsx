@@ -12,7 +12,12 @@ import { LibraryView } from './views/LibraryView';
 import { ReaderView } from './views/ReaderView';
 import { EditorView } from './views/EditorView';
 
-type Route = { view: 'library' } | { view: 'reader'; path: string; key: number } | { view: 'editor'; editor: Editor; key: number };
+type Route =
+  | { view: 'library' }
+  | { view: 'reader'; path: string; key: number }
+  /** 多张图片 / 文件夹作为一本书直接阅读（不落盘） */
+  | { view: 'reader-images'; paths: string[]; title?: string; key: number }
+  | { view: 'editor'; editor: Editor; key: number };
 
 configurePdf({ workerSrc: pdfWorkerUrl, assetsBase: new URL('./pdfjs/', document.baseURI).toString() });
 
@@ -96,6 +101,16 @@ export function App() {
     [leaveEditor, closeEditor],
   );
 
+  const openImages = useCallback(
+    async (paths: string[], title?: string) => {
+      if (!paths.length) return;
+      if (!(await leaveEditor())) return;
+      await closeEditor();
+      setRoute({ view: 'reader-images', paths, title, key: keyRef.current++ });
+    },
+    [leaveEditor, closeEditor],
+  );
+
   const openEditor = useCallback(
     async (path: string) => {
       if (!(await leaveEditor())) return;
@@ -147,11 +162,14 @@ export function App() {
   const openPaths = useCallback(
     async (paths: string[]) => {
       const books: string[] = [];
+      const images: string[] = [];
       const imports: string[] = [];
       for (const p of paths) {
         const st = await statPath(p);
         if (!st) continue;
-        if (!st.isDir && bookKindOfPath(p) && !/\.zip$/i.test(p)) books.push(p);
+        const kind = st.isDir ? null : bookKindOfPath(p);
+        if (kind === 'image') images.push(p);
+        else if (kind && !/\.zip$/i.test(p)) books.push(p);
         else imports.push(p);
       }
       if (books.length) {
@@ -159,9 +177,12 @@ export function App() {
         if (books.length === 1) await openReader(books[0]);
         else toast(`已添加 ${books.length} 本到资料库`, 'ok');
       }
+      // 单张图片直接读；多张图片按自然顺序作为一本临时“书”读
+      if (images.length === 1) await openReader(images[0]);
+      else if (images.length > 1) await openImages(images);
       if (imports.length) await newFromPaths(imports);
     },
-    [newFromPaths, openReader, toast],
+    [newFromPaths, openReader, openImages, toast],
   );
 
   useEffect(() => {
@@ -195,7 +216,9 @@ export function App() {
         ? `${route.editor.meta.title || stem(route.editor.path ?? '未命名')} — 编辑 — Sumi Viewer`
         : route.view === 'reader'
           ? `${stem(route.path)} — Sumi Viewer`
-          : 'Sumi Viewer';
+          : route.view === 'reader-images'
+            ? `${route.title ?? stem(route.paths[0])} — Sumi Viewer`
+            : 'Sumi Viewer';
     void sumi.app.setTitle(t);
   }, [route]);
 
@@ -225,6 +248,8 @@ export function App() {
           <LibraryView />
         ) : route.view === 'reader' ? (
           <ReaderView key={route.key} path={route.path} />
+        ) : route.view === 'reader-images' ? (
+          <ReaderView key={route.key} paths={route.paths} title={route.title} />
         ) : (
           <EditorView key={route.key} editor={route.editor} />
         )}

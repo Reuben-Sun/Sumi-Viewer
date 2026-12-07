@@ -152,7 +152,7 @@ function MetaPanel({ editor }: { editor: Editor }) {
           {(
             [
               ['ltr', '左→右'],
-              ['rtl', '右→左（日漫）'],
+              ['rtl', '右→左'],
               ['ttb', '条漫'],
             ] as [ReadingDirection, string][]
           ).map(([k, l]) => (
@@ -618,7 +618,7 @@ export function EditorView({ editor }: { editor: Editor }) {
   return (
     <div className="editor">
       <div className="toolbar">
-        <button className="btn" onClick={app.goLibrary} title="返回资料库">
+        <button className="icon-btn" onClick={app.goLibrary} title="返回资料库">
           {Ico.back}
         </button>
         <div className="ed-title">
@@ -645,13 +645,13 @@ export function EditorView({ editor }: { editor: Editor }) {
           >
             {Ico.plus} 插入
           </button>
-          <button className="btn" onClick={removeSelected} disabled={!selectedIdx.length} title="删除 (Del)">
+          <button className="btn ghost" onClick={removeSelected} disabled={!selectedIdx.length} title="删除 (Del)">
             {Ico.trash} 删除
           </button>
-          <button className="btn" onClick={() => void replaceSelected()} disabled={one === null} title="替换图片">
+          <button className="btn ghost" onClick={() => void replaceSelected()} disabled={one === null} title="替换图片">
             {Ico.replace} 替换
           </button>
-          <button className="btn" onClick={() => void setCoverFromSelected()} disabled={!pages.length} title="用选中页生成封面">
+          <button className="btn ghost" onClick={() => void setCoverFromSelected()} disabled={!pages.length} title="用选中页生成封面">
             {Ico.cover} 设为封面
           </button>
           <button className="icon-btn" onClick={() => editor.reverse()} disabled={pages.length < 2} title="反转页序">
@@ -660,11 +660,11 @@ export function EditorView({ editor }: { editor: Editor }) {
         </div>
         <div className="spacer" />
         <input type="range" className="size-slider" min={90} max={280} value={size} onChange={(e) => setSize(Number(e.target.value))} title="缩略图大小" />
-        <button className="btn" onClick={() => void read()} disabled={!pages.length}>
+        <button className="btn ghost" onClick={() => void read()} disabled={!pages.length}>
           {Ico.book} 阅读
         </button>
         <button
-          className="btn"
+          className="btn ghost"
           onClick={(e) =>
             menu.open(e, [
               { label: '导出为 CBZ…', onClick: () => void exportAs('cbz') },

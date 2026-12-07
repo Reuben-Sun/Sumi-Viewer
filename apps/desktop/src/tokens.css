@@ -1,0 +1,145 @@
+/* ─────────────────────────────────────────────────────────────
+   Sumi Design Tokens
+   参照 Sumi Markdown（GitHub 设计语言）：
+   - 两级令牌：语义令牌（--canvas / --fg / --accent …）+ 尺度令牌（间距/字号/圆角）
+   - 近乎无色的中性底、单一克制强调色、发丝线分隔
+   - 浅色与深色两套，自动跟随系统，可手动覆盖
+   ───────────────────────────────────────────────────────────── */
+
+:root {
+  /* 间距（4px 基准） */
+  --sp-1: 2px;
+  --sp-2: 4px;
+  --sp-3: 6px;
+  --sp-4: 8px;
+  --sp-5: 12px;
+  --sp-6: 16px;
+  --sp-7: 20px;
+  --sp-8: 24px;
+  --sp-9: 32px;
+  --sp-10: 40px;
+  --sp-11: 48px;
+
+  /* 圆角 */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-xl: 16px;
+  --r-full: 999px;
+
+  /* 字号（1.25 级差，正文 13） */
+  --fs-2xs: 10px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 14px;
+  --fs-xl: 16px;
+  --fs-2xl: 20px;
+  --fs-3xl: 26px;
+
+  --lh-tight: 1.25;
+  --lh-normal: 1.45;
+  --lh-relaxed: 1.6;
+
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+
+  /* 动效 */
+  --dur-fast: 90ms;
+  --dur-base: 150ms;
+  --dur-slow: 220ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* 字体 */
+  --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC',
+    'Microsoft YaHei UI', 'Noto Sans CJK SC', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'JetBrains Mono', Consolas, monospace;
+
+  /* 控件高度 */
+  --h-ctl: 28px;
+  --h-ctl-sm: 24px;
+  --h-bar: 48px;
+}
+
+/* ───────────── 深色（默认） ───────────── */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --canvas: #16181c; /* 应用底 */
+  --canvas-inset: #101216; /* 阅读/预览底（更暗） */
+  --surface: #1b1e23; /* 面板 */
+  --surface-raised: #22262c; /* 卡片 / 输入 */
+  --surface-hover: #262b32;
+  --surface-active: #2d333b;
+
+  --fg: #e8eaed;
+  --fg-secondary: #adb3bd;
+  --fg-muted: #767e8a;
+  --fg-subtle: #5a6169;
+  --fg-on-accent: #ffffff;
+
+  --hairline: #2a2f37;
+  --hairline-strong: #363c46;
+
+  --accent: #4b8ef8;
+  --accent-hover: #669cf9;
+  --accent-muted: rgba(75, 142, 248, 0.16);
+  --accent-line: rgba(75, 142, 248, 0.42);
+
+  --success: #4ac486;
+  --success-muted: rgba(74, 196, 134, 0.15);
+  --warning: #e2b04a;
+  --warning-muted: rgba(226, 176, 74, 0.15);
+  --danger: #f2777f;
+  --danger-muted: rgba(242, 119, 127, 0.15);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.36);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.5);
+  --overlay: rgba(8, 9, 11, 0.62);
+
+  --focus-ring: 0 0 0 2px var(--canvas), 0 0 0 4px var(--accent-line);
+}
+
+/* ───────────── 浅色 ───────────── */
+[data-theme='light'] {
+  color-scheme: light;
+
+  --canvas: #ffffff;
+  --canvas-inset: #f2f4f7;
+  --surface: #f8f9fb;
+  --surface-raised: #ffffff;
+  --surface-hover: #f0f2f5;
+  --surface-active: #e7eaef;
+
+  --fg: #1f2328;
+  --fg-secondary: #4f5864;
+  --fg-muted: #7c8593;
+  --fg-subtle: #a3abb7;
+  --fg-on-accent: #ffffff;
+
+  --hairline: #e3e7ec;
+  --hairline-strong: #d3d9e1;
+
+  --accent: #0969da;
+  --accent-hover: #0a5cc0;
+  --accent-muted: rgba(9, 105, 218, 0.09);
+  --accent-line: rgba(9, 105, 218, 0.38);
+
+  --success: #1a7f37;
+  --success-muted: rgba(26, 127, 55, 0.1);
+  --warning: #9a6700;
+  --warning-muted: rgba(154, 103, 0, 0.1);
+  --danger: #cf222e;
+  --danger-muted: rgba(207, 34, 46, 0.08);
+
+  --shadow-sm: 0 1px 2px rgba(31, 35, 40, 0.07);
+  --shadow-md: 0 6px 20px rgba(31, 35, 40, 0.1);
+  --shadow-lg: 0 20px 48px rgba(31, 35, 40, 0.16);
+  --overlay: rgba(31, 35, 40, 0.32);
+
+  --focus-ring: 0 0 0 2px var(--canvas), 0 0 0 4px var(--accent-line);
+}

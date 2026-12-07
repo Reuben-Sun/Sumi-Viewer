@@ -15,7 +15,7 @@ export interface Progress {
 export interface LibraryItem {
   id: string;
   path: string;
-  kind: 'mcomic' | 'pdf' | 'cbz';
+  kind: 'mcomic' | 'pdf' | 'cbz' | 'image';
   title: string;
   author: string[];
   series?: string;

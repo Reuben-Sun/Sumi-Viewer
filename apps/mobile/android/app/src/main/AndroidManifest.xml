@@ -39,6 +39,13 @@
                 <data android:mimeType="application/vnd.comicbook+zip" />
                 <data android:mimeType="application/zip" />
                 <data android:mimeType="application/octet-stream" />
+                <!-- 单张图片阅读 -->
+                <data android:mimeType="image/jpeg" />
+                <data android:mimeType="image/png" />
+                <data android:mimeType="image/webp" />
+                <data android:mimeType="image/avif" />
+                <data android:mimeType="image/gif" />
+                <data android:mimeType="image/bmp" />
             </intent-filter>
 
             <!-- 按扩展名（file:// 与部分文件管理器） -->

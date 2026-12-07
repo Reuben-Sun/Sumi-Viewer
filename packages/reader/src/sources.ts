@@ -11,7 +11,7 @@ import {
 } from '@sumi/core';
 import { openPdf, type PdfDoc } from './pdf';
 
-export type BookKind = 'mcomic' | 'pdf' | 'cbz';
+export type BookKind = 'mcomic' | 'pdf' | 'cbz' | 'image';
 
 export interface PageSize {
   width: number;
@@ -44,6 +44,35 @@ export interface BookSource {
   close(): Promise<void>;
   /** 尺寸更新通知（CBZ 懒探测） */
   onSizeChange?: (i: number) => void;
+}
+
+/** 解码一次拿像素尺寸；环境不支持时返回 null（渲染端会按字节解码显示） */
+async function decodeSize(blob: Blob): Promise<PageSize | null> {
+  const g = globalThis as { createImageBitmap?: (b: Blob) => Promise<ImageBitmap> };
+  if (typeof g.createImageBitmap === 'function') {
+    const bmp = await g.createImageBitmap(blob).catch(() => null);
+    if (bmp) {
+      const s = { width: bmp.width, height: bmp.height };
+      bmp.close();
+      return s;
+    }
+  }
+  if (typeof document !== 'undefined') {
+    return new Promise((resolve) => {
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        resolve({ width: img.naturalWidth, height: img.naturalHeight });
+        URL.revokeObjectURL(url);
+      };
+      img.onerror = () => {
+        resolve(null);
+        URL.revokeObjectURL(url);
+      };
+      img.src = url;
+    });
+  }
+  return null;
 }
 
 function toBlob(bytes: Uint8Array, mime: string): Blob {
@@ -173,12 +202,13 @@ export function detectKind(head: Uint8Array, name = ''): BookKind | null {
   if (ext === 'mcomic') return 'mcomic';
   if (ext === 'pdf') return 'pdf';
   if (ext === 'cbz' || ext === 'zip') return 'cbz';
+  if (isImageFileName(name) || probeImage(head).kind !== 'unknown') return 'image';
   return null;
 }
 
 export function stripExt(name: string) {
   const base = name.split(/[\\/]/).pop() ?? name;
-  return base.replace(/\.(mcomic|pdf|cbz|zip)$/i, '');
+  return base.replace(/\.(mcomic|pdf|cbz|zip|png|jpe?g|jfif|webp|avif|jxl|gif|bmp)$/i, '');
 }
 
 /** 打开任意支持的书籍文件 */
@@ -194,7 +224,126 @@ export async function openBook(reader: RandomAccessReader, name: string): Promis
       return new PdfSource(await openPdf(reader), reader, title);
     case 'cbz':
       return CbzSource.open(reader, title);
+    case 'image':
+      return new SingleImageSource(reader, name);
     default:
       throw new Error('不支持的文件格式');
   }
+}
+
+/**
+ * 单张 / 多张图片：一页 = 一个图片文件。
+ * - 单张图片：打开即读这一张
+ * - 多张图片或文件夹：按自然排序，标签页式阅读（不落盘，需要收藏请另存为 MCOMIC）
+ */
+export interface ImageEntry {
+  /** 稳定页 ID（文件路径 / URI），进度以此为键 */
+  id: string;
+  name: string;
+  /** 懒加载原始字节；仅当前页及其预取页会被读取 */
+  load: () => Promise<Uint8Array>;
+}
+
+export class ImageSource implements BookSource {
+  readonly kind = 'image';
+  readonly direction: ReadingDirection = 'ltr';
+  readonly pageIds: string[];
+  private sizes: (PageSize | null)[];
+  private cache = new Map<number, Uint8Array>();
+  onSizeChange?: (i: number) => void;
+
+  constructor(
+    private entries: ImageEntry[],
+    readonly title: string,
+  ) {
+    this.pageIds = entries.map((e) => `img:${e.id}`);
+    this.sizes = entries.map(() => null);
+  }
+
+  get pageCount() {
+    return this.entries.length;
+  }
+
+  pageSize(i: number) {
+    return this.sizes[i] ?? null;
+  }
+
+  async loadPage(i: number): Promise<LoadedPage> {
+    const e = this.entries[i];
+    if (!e) throw new Error(`page ${i} out of range`);
+    let bytes = this.cache.get(i);
+    if (!bytes) {
+      bytes = await e.load();
+      this.cache.set(i, bytes);
+      // 只保留少量（大图内存）；PageCache 已做 LRU，这里只是避免重复读盘
+      if (this.cache.size > 6) this.cache.delete(this.cache.keys().next().value as number);
+    }
+    const info = probeImage(bytes);
+    let { width, height } = info;
+    if (!width || !height) {
+      // GIF/BMP 等嗅探不到尺寸的格式：解码一次拿尺寸（无 createImageBitmap 时用 <img>）
+      const dims = await decodeSize(new Blob([bytes as BlobPart], { type: info.mime }));
+      if (dims) {
+        width = dims.width;
+        height = dims.height;
+      }
+    }
+    if (!this.sizes[i] && width) {
+      this.sizes[i] = { width, height };
+      this.onSizeChange?.(i);
+    }
+    return { blob: new Blob([bytes as BlobPart], { type: info.mime }), width, height };
+  }
+
+  async cover() {
+    if (!this.entries.length) return null;
+    return (await this.loadPage(0)).blob;
+  }
+
+  async close() {
+    this.cache.clear();
+  }
+}
+
+/** 单张图片（复用已打开的 reader；只读一次，之后走内存） */
+export class SingleImageSource extends ImageSource {
+  private once: Promise<Uint8Array> | null = null;
+  constructor(
+    private reader: RandomAccessReader,
+    name: string,
+  ) {
+    super([{ id: name, name, load: () => this.bytes() }], stripExt(name));
+  }
+  private bytes(): Promise<Uint8Array> {
+    this.once ??= (async () => {
+      const size = await this.reader.size();
+      return this.reader.read(0, size);
+    })();
+    return this.once;
+  }
+  override async close() {
+    await super.close();
+    await this.reader.close?.();
+  }
+}
+
+/** 多张图片（每个文件打开一次、读完即关） */
+export function openImageList(paths: string[], open: (path: string) => Promise<RandomAccessReader>, title?: string): ImageSource {
+  const sorted = [...paths].sort(naturalCompare);
+  return new ImageSource(
+    sorted.map((p) => ({
+      id: p,
+      name: p,
+      load: async () => {
+        const r = await open(p);
+        try {
+          const size = await r.size();
+          return await r.read(0, size);
+        } finally {
+          await r.close?.();
+        }
+      },
+    })),
+    title ?? (sorted.length === 1 ? stripExt(sorted[0]) : `${stripExt(sorted[0])} 等 ${sorted.length} 张`),
+  );
 }

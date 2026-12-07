@@ -44,6 +44,12 @@ public class SumiFilesPlugin extends Plugin {
         "application/vnd.comicbook+zip",
         "application/x-mcomic",
         "image/x-mcomic",
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "image/avif",
+        "image/gif",
+        "image/bmp",
         "application/octet-stream",
     };
 

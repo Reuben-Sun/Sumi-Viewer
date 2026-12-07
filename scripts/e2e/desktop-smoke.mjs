@@ -46,7 +46,7 @@ await win.waitForTimeout(1200);
 await shot('5-editor-saved.png');
 const count = await win.locator('.page-card').count();
 // 返回资料库
-await win.click('.toolbar .btn >> nth=0');
+await win.click('.toolbar .icon-btn[title="返回资料库"]');
 await win.waitForSelector('.library', { timeout: 5000 });
 await win.waitForTimeout(800);
 await win.click('.card');

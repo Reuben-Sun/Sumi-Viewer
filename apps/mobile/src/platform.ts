@@ -133,7 +133,7 @@ const webFiles: MobileFiles = {
       const input = document.createElement('input');
       input.type = 'file';
       input.multiple = true;
-      input.accept = '.mcomic,.pdf,.cbz,.zip,application/pdf';
+      input.accept = '.mcomic,.pdf,.cbz,.zip,image/*,application/pdf';
       input.onchange = async () => {
         const out: BookRef[] = [];
         for (const f of Array.from(input.files ?? [])) {

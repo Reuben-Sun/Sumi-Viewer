@@ -6,10 +6,11 @@ export const Icon = {
       <path d="M15 18l-6-6 6-6" />
     </svg>
   ),
+  /* 自适应：单页与双页之间的自动布局 */
   auto: (
     <svg {...s}>
-      <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path d="M8 15l2.5-6 2.5 6M8.8 13h3.4M15 9v6" />
+      <rect x="2.5" y="5" width="9" height="14" rx="1.6" />
+      <path d="M14.5 8.5h7v7h-7z" strokeDasharray="2.4 2.2" />
     </svg>
   ),
   single: (

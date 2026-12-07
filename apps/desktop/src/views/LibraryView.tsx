@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { naturalCompare } from '@sumi/core';
 import { useApp } from '../context';
 import { library, thumbUrl, useLibrary, type LibraryItem, type SortKey } from '../lib/library';
-import { statPath, sumi } from '../lib/sumi';
+import { sumi } from '../lib/sumi';
 import { DEFAULT_ENCODE, type EncodeOptions } from '../lib/encode';
 import { basename, fmtBytes, fmtDate } from '../lib/util';
 import { Ico } from '../ui/icons';
 import { Menu, useMenu } from '../ui/Menu';
 import { ShellExtPanel } from './ShellExtPanel';
+import { useTheme, theme, type ThemeMode } from '../lib/theme';
 
 type Filter =
   | { k: 'all' }
@@ -34,7 +35,9 @@ export function Cover({ item, className }: { item: LibraryItem; className?: stri
   return (
     <div className={`cover ${className ?? ''}`}>
       {url ? <img src={url} alt="" draggable={false} /> : <div className="cover-ph">{item.kind.toUpperCase()}</div>}
-      <span className={`kind-badge kind-${item.kind}`}>{item.kind === 'mcomic' ? 'MC' : item.kind.toUpperCase()}</span>
+      <span className={`kind-badge kind-${item.kind}`}>
+        {item.kind === 'mcomic' ? 'MC' : item.kind === 'image' ? 'IMG' : item.kind.toUpperCase()}
+      </span>
       {item.missing && <span className="missing-badge">文件缺失</span>}
     </div>
   );
@@ -171,7 +174,9 @@ export function LibraryView() {
   const openFiles = async () => {
     const paths = await sumi.dialog.open({
       properties: ['openFile', 'multiSelections'],
-      filters: [{ name: '漫画 / PDF', extensions: ['mcomic', 'pdf', 'cbz', 'zip'] }],
+      filters: [
+        { name: '漫画 / PDF / 图片', extensions: ['mcomic', 'pdf', 'cbz', 'zip', 'png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'bmp', 'jxl'] },
+      ],
     });
     if (paths.length) await app.openPaths(paths);
   };
@@ -202,18 +207,7 @@ export function LibraryView() {
     setDragOver(false);
     const paths = [...e.dataTransfer.files].map((f) => sumi.pathForFile(f)).filter(Boolean);
     if (!paths.length) return;
-    const books: string[] = [];
-    const other: string[] = [];
-    for (const p of paths) {
-      const st = await statPath(p);
-      if (st && !st.isDir && /\.(mcomic|pdf|cbz)$/i.test(p)) books.push(p);
-      else other.push(p);
-    }
-    if (books.length) {
-      await library.addFiles(books);
-      app.toast(`已添加 ${books.length} 本`, 'ok');
-    }
-    if (other.length) await app.newFromPaths(other);
+    await app.openPaths(paths);
   };
 
   const contextMenu = (e: React.MouseEvent, it: LibraryItem) => {
@@ -285,6 +279,7 @@ export function LibraryView() {
         <SideItem f={{ k: 'kind', v: 'mcomic' }} label="MCOMIC" icon={Ico.file} />
         <SideItem f={{ k: 'kind', v: 'pdf' }} label="PDF" icon={Ico.file} />
         <SideItem f={{ k: 'kind', v: 'cbz' }} label="CBZ" icon={Ico.file} />
+        <SideItem f={{ k: 'kind', v: 'image' }} label="单张图片" icon={Ico.image} />
         {series.length > 0 && <div className="side-section">系列</div>}
         {series.map(([s, c]) => (
           <SideItem key={s} f={{ k: 'series', v: s }} label={s} count={c} icon={Ico.stack} />
@@ -345,7 +340,7 @@ export function LibraryView() {
           <button className="btn" onClick={() => void library.scan()} disabled={!!scanning} title="重新扫描文件夹">
             {Ico.refresh}
           </button>
-          <button className="btn" onClick={openFiles}>
+          <button className="btn ghost" onClick={openFiles}>
             {Ico.open} 打开
           </button>
           <button
@@ -359,7 +354,7 @@ export function LibraryView() {
           >
             {Ico.plus} 新建漫画
           </button>
-          <button className="btn" title="设置" onClick={() => setShowSettings(true)}>
+          <button className="icon-btn" title="设置" onClick={() => setShowSettings(true)}>
             {Ico.gear}
           </button>
         </div>
@@ -480,20 +475,21 @@ function Inspector({ item }: { item: LibraryItem }) {
     }
   }, [item.id, item.note]);
   const pr = item.progress;
+  const readable = !item.missing && item.pageCount > 0;
   return (
     <div className="insp">
       <Cover item={item} className="insp-cover" />
       <div className="insp-title">{item.title}</div>
       <div className="insp-actions">
-        <button className="btn primary" onClick={() => app.openReader(item.path)} disabled={item.missing}>
+        <button className="btn primary" onClick={() => app.openReader(item.path)} disabled={!readable}>
           {Ico.book} 阅读
         </button>
         {item.kind === 'mcomic' ? (
-          <button className="btn" onClick={() => void app.openEditor(item.path)} disabled={item.missing}>
+          <button className="btn ghost" onClick={() => void app.openEditor(item.path)} disabled={item.missing}>
             {Ico.edit} 编辑
           </button>
         ) : (
-          <button className="btn" onClick={() => void app.newFromPaths([item.path])} disabled={item.missing}>
+          <button className="btn ghost" onClick={() => void app.newFromPaths([item.path])} disabled={item.missing}>
             {Ico.edit} 转换
           </button>
         )}
@@ -679,12 +675,33 @@ export function EncodeSettings({ value, onChange }: { value: EncodeOptions; onCh
   );
 }
 
+const THEME_LABEL: Record<ThemeMode, string> = { system: '跟随系统', light: '浅色', dark: '深色' };
+const THEME_SWATCH: Record<ThemeMode, [string, string, string]> = {
+  system: ['#ffffff', '#8b939f', '#16181c'],
+  light: ['#f7f8fa', '#c9ced6', '#ffffff'],
+  dark: ['#22262c', '#4b5058', '#16181c'],
+};
+
 function SettingsDialog({ onClose }: { onClose: () => void }) {
   const data = useLibrary();
+  const mode = useTheme();
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="dialog" onClick={(e) => e.stopPropagation()}>
         <div className="dialog-title">设置</div>
+        <div className="dialog-section">外观</div>
+        <div className="theme-pick">
+          {(['system', 'light', 'dark'] as ThemeMode[]).map((m) => (
+            <button key={m} className={mode === m ? 'active' : ''} onClick={() => theme.set(m)}>
+              <span className="theme-swatch">
+                {THEME_SWATCH[m].map((c, i) => (
+                  <i key={i} style={{ background: c }} />
+                ))}
+              </span>
+              {THEME_LABEL[m]}
+            </button>
+          ))}
+        </div>
         <ShellExtPanel />
         <div className="dialog-section">导入 / 新建默认编码</div>
         <EncodeSettings value={data.encode} onChange={(encode) => library.update((d) => ({ ...d, encode }))} />

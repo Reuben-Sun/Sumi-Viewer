@@ -33,11 +33,14 @@ export function fmtDate(ms?: number): string {
   const d = new Date(ms);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
-export function bookKindOfPath(p: string): 'mcomic' | 'pdf' | 'cbz' | null {
+export type BookKind = 'mcomic' | 'pdf' | 'cbz' | 'image';
+
+export function bookKindOfPath(p: string): BookKind | null {
   const e = extOf(p);
   if (e === 'mcomic') return 'mcomic';
   if (e === 'pdf') return 'pdf';
   if (e === 'cbz' || e === 'zip') return 'cbz';
+  if (['png', 'jpg', 'jpeg', 'jfif', 'webp', 'avif', 'jxl', 'gif', 'bmp'].includes(e)) return 'image';
   return null;
 }
 export const BOOK_EXTS = ['.mcomic', '.pdf', '.cbz', '.zip'];

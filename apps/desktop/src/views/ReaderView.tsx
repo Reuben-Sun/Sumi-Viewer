@@ -1,23 +1,31 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Icon, Reader, openBook, type BookSource } from '@sumi/reader';
+import { Icon, Reader, openBook, openImageList, type BookSource } from '@sumi/reader';
 import { useApp } from '../context';
 import { library } from '../lib/library';
 import { IpcFile } from '../lib/sumi';
 import { basename } from '../lib/util';
 
-export function ReaderView({ path }: { path: string }) {
+export function ReaderView({ path, paths, title }: { path?: string; paths?: string[]; title?: string }) {
   const app = useApp();
   const [source, setSource] = useState<BookSource | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [initialPage, setInitialPage] = useState(0);
+  /** 多张图片 / 文件夹作为一本书阅读时的来源 */
+  const imageList = paths && paths.length > 0;
 
   useEffect(() => {
     let src: BookSource | null = null;
     let alive = true;
     (async () => {
-      const f = await IpcFile.open(path, 'r');
+      if (imageList) {
+        src = openImageList(paths!, (p) => IpcFile.open(p, 'r'), title);
+        if (alive) setSource(src);
+        return;
+      }
+      const file = path!;
+      const f = await IpcFile.open(file, 'r');
       try {
-        src = await openBook(f, basename(path));
+        src = await openBook(f, basename(file));
       } catch (e) {
         await f.close();
         throw e;
@@ -26,7 +34,7 @@ export function ReaderView({ path }: { path: string }) {
         await src.close();
         return;
       }
-      const item = library.byPath(path);
+      const item = path ? library.byPath(path) : undefined;
       const prog = item?.progress;
       if (prog) {
         // 以 page_id 定位（重排后仍指向同一张图），回落页码
@@ -40,11 +48,15 @@ export function ReaderView({ path }: { path: string }) {
       alive = false;
       void src?.close();
     };
-  }, [path]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path, imageList]);
+
+  /** 多张图片的场景：给出“转成 MCOMIC 收藏”的入口 */
+  const convert = paths?.length ? () => void app.newFromPaths(paths) : undefined;
 
   const onProgress = useCallback(
     (page: number, pageId: string, pageCount: number) => {
-      const item = library.byPath(path);
+      const item = path ? library.byPath(path) : undefined;
       if (item) library.setProgress(item.id, { page, pageId, pageCount, updatedAt: Date.now() });
     },
     [path],
@@ -75,7 +87,11 @@ export function ReaderView({ path }: { path: string }) {
           <button
             className="sumi-btn"
             title={isMcomic ? '编辑' : '转换为 MCOMIC'}
-            onClick={() => (isMcomic ? void app.openEditor(path) : void app.newFromPaths([path]))}
+            onClick={() => {
+              if (isMcomic) void app.openEditor(path!);
+              else if (imageList) convert?.();
+              else void app.newFromPaths([path!]);
+            }}
           >
             {Icon.edit}
             <span>{isMcomic ? '编辑' : '转换'}</span>

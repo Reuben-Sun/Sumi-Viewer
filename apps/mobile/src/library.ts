@@ -7,7 +7,7 @@ import { idbAll, idbDelete, idbGet, idbPut } from './db';
 export interface MobileItem {
   id: string;
   ref: BookRef;
-  kind: 'mcomic' | 'pdf' | 'cbz';
+  kind: 'mcomic' | 'pdf' | 'cbz' | 'image';
   title: string;
   author: string[];
   series?: string;
@@ -51,7 +51,10 @@ export function useMobileLibrary() {
 
 function kindOf(name: string): MobileItem['kind'] {
   const e = name.split('.').pop()?.toLowerCase();
-  return e === 'pdf' ? 'pdf' : e === 'cbz' || e === 'zip' ? 'cbz' : 'mcomic';
+  if (e === 'pdf') return 'pdf';
+  if (e === 'cbz' || e === 'zip') return 'cbz';
+  if (['png', 'jpg', 'jpeg', 'jfif', 'webp', 'avif', 'jxl', 'gif', 'bmp'].includes(e ?? '')) return 'image';
+  return 'mcomic';
 }
 
 async function makeThumb(blob: Blob): Promise<Blob | null> {
