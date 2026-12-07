@@ -57,7 +57,10 @@ apps/
 - intent-filter：`.mcomic / application/pdf / .cbz`、`image/x-mcomic`
 - 已完成并在折屏真机（Android 16 / 2200×2480）验证：SAF 导入（含 212MB ZIP 真实文件）、MCOMIC / PDF / CBZ 打开、进度恢复、双击缩放、滑动翻页、横屏双页、返回书架
 - 真机修复：顶栏压住画面 35px（工具栏高度改为 CSS 变量，舞台按变量让位）、打开失败提示 `[object Object]`（统一 `errText`）、打开失败不释放文件句柄
-- Android 专属：图标与启动页（复用桌面版图标）、音量键翻页（仅阅读器内占用）
+- Android 专属：图标与启动页（复用桌面版图标）、音量键翻页（仅阅读器内占用）、阅读亮度（窗口亮度覆写）
+- 阅读功能：点页码跳页（全角/`12/300`/小数/超范围钳位）、书签（page_id 为键，面板跳转与删除，桌面端同样接入）、长按左右区域连续翻页
+- 导入：文件夹导入（SAF 目录树递归扫描）——vivo 等机型的选择器不列 `.mcomic`，逐个选文件在这里根本走不通
+- 打包：release 签名配置（可选 `keystore.properties`）+ Capacitor 插件的 R8 保留规则，release 包已在真机验证
 
 ### M5 Windows 系统集成（已完成）
 - `packages/shell-ext`：Rust COM DLL，`IThumbnailProvider` / `IPreviewHandler` / `IPropertyStore`
@@ -68,4 +71,4 @@ apps/
 ### 后续（不在本轮）
 - iPadOS（`cap add ios`）、macOS Quick Look 扩展
 - 加密（AEAD）、Trailer（SHA-256）、ThumbnailCache 块、SAF DocumentsProvider、多版本历史环
-- Android：跳页输入 / 书签 / 亮度调节 / 长按连翻
+- Android：书签分组 / 阅读统计 / 目录（MCOMIC v2）/ 双栏横屏时的左右手翻页区可调

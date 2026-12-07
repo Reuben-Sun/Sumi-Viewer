@@ -1,21 +1,29 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
+# Sumi Viewer Android 的 R8/ProGuard 规则
 #
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Capacitor 通过注解（@CapacitorPlugin / @PluginMethod）在运行时反射注册插件与桥接方法，
+# 名字被改写或注解被剥离后 JS 侧会调不到原生方法，所以必须保留。
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+-keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+-keep @com.getcapacitor.annotation.CapacitorPlugin class * { *; }
+-keep public class * extends com.getcapacitor.Plugin { *; }
+-keepclassmembers class * {
+    @com.getcapacitor.PluginMethod <methods>;
+}
+-keepclassmembers class * {
+    @com.getcapacitor.annotation.ActivityCallback <methods>;
+}
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# 本应用的原生插件与拦截路由（FileHandles 被 WebView 客户端直接引用，保险起见整体保留）
+-keep class com.sumi.viewer.SumiFilesPlugin { *; }
+-keep class com.sumi.viewer.FileHandles { *; }
+-keep class com.sumi.viewer.SumiWebViewClient { *; }
+
+# Capacitor 的 BridgeWebViewClient / WebView 回调走反射与 JS 接口
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# 保留行号，便于线上崩溃定位
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { initCore, naturalCompare } from '@sumi/core';
-import { configurePdf, externalNav, openBook, Reader, type BookSource } from '@sumi/reader';
+import { configurePdf, externalNav, Icon, openBook, Reader, type BookSource } from '@sumi/reader';
 import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { App as CapApp } from '@capacitor/app';
+import { brightnessToPercent, percentToBrightness, MIN_BRIGHTNESS_PERCENT } from './brightness';
 import { errText } from './err';
 import { files, type BookRef } from './platform';
 import { mobileLibrary, thumbUrl, useMobileLibrary, type MobileItem, type SortKey } from './library';
@@ -50,6 +51,7 @@ export function App() {
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [sheet, setSheet] = useState<MobileItem | null>(null);
+  const [brightnessOpen, setBrightnessOpen] = useState(false);
   const toast = useToast();
   const openedRef = useRef<Opened | null>(null);
   openedRef.current = opened;
@@ -57,9 +59,11 @@ export function App() {
   const closeReader = useCallback(async () => {
     const o = openedRef.current;
     setOpened(null);
+    setBrightnessOpen(false);
     void files.setImmersive(false);
     void files.keepScreenOn(false);
     void files.setVolumeKeys(false);
+    void files.setBrightness(-1);
     await o?.source.close().catch(() => undefined);
   }, []);
 
@@ -87,6 +91,7 @@ export function App() {
         setOpened({ item, source, initialPage });
         void files.keepScreenOn(true);
         void files.setVolumeKeys(true);
+        void files.setBrightness(mobileLibrary.state.brightness ?? -1);
       } catch (e) {
         console.error('[sumi] open failed', e);
         toast.show(`无法打开：${errText(e)}`);
@@ -143,10 +148,13 @@ export function App() {
     };
   }, [closeReader, sheet, searching]);
 
-  const pick = async () => {
+  const pick = async (folder = false) => {
     try {
-      const refs = await files.pick();
-      if (!refs.length) return;
+      const refs = folder ? await files.pickFolder() : await files.pick();
+      if (!refs.length) {
+        if (folder) toast.show('这个文件夹里没有找到书');
+        return;
+      }
       const items = await mobileLibrary.importPicked(refs);
       if (items.length === 1 && !items[0].error) await openItem(items[0]);
       else toast.show(`已添加 ${items.length} 本`);
@@ -198,12 +206,50 @@ export function App() {
           source={opened.source}
           initialPage={opened.initialPage}
           settings={lib.readerSettings}
+          bookmarks={opened.item.bookmarks}
+          onBookmarksChange={(ids) => {
+            mobileLibrary.patch(opened.item.id, { bookmarks: ids });
+            setOpened((o) => (o ? { ...o, item: { ...o.item, bookmarks: ids } } : o));
+          }}
+          actions={
+            <button className={`sumi-btn ${brightnessOpen ? 'active' : ''}`} title="阅读亮度" onClick={() => setBrightnessOpen((o) => !o)}>
+              {Icon.sun}
+            </button>
+          }
           onSettingsChange={(s) => mobileLibrary.saveSettings({ readerSettings: s })}
           onProgress={(page, pageId, pageCount) => mobileLibrary.patch(opened.item.id, { progress: { page, pageId, pageCount }, lastOpenedAt: Date.now() })}
           onClose={() => void closeReader()}
           onUiVisibleChange={(v) => void files.setImmersive(!v)}
           onToggleFullscreen={() => void files.setImmersive(true)}
         />
+        {brightnessOpen && (
+          <div className="m-brightness" onPointerDown={(e) => e.stopPropagation()}>
+            <div className="m-brightness-head">
+              <span>{lib.brightness < 0 ? '跟随系统' : `${brightnessToPercent(lib.brightness)}%`}</span>
+              <button
+                className="m-brightness-reset"
+                onClick={() => {
+                  mobileLibrary.saveSettings({ brightness: -1 });
+                  void files.setBrightness(-1);
+                }}
+              >
+                自动
+              </button>
+            </div>
+            <input
+              className="m-brightness-slider"
+              type="range"
+              min={MIN_BRIGHTNESS_PERCENT}
+              max={100}
+              value={brightnessToPercent(lib.brightness) ?? 70}
+              onChange={(e) => {
+                const v = percentToBrightness(Number(e.target.value));
+                mobileLibrary.saveSettings({ brightness: v });
+                void files.setBrightness(v);
+              }}
+            />
+          </div>
+        )}
       </div>
     );
 
@@ -266,9 +312,14 @@ export function App() {
             <p>{lib.items.length ? '没有匹配的漫画' : '书架是空的'}</p>
             <p className="m-dim">支持 .mcomic · PDF · CBZ</p>
             {!lib.items.length && (
-              <button className="m-btn" onClick={() => void pick()}>
-                导入文件
-              </button>
+              <div className="m-empty-actions">
+                <button className="m-btn" onClick={() => void pick()}>
+                  导入文件
+                </button>
+                <button className="m-btn ghost" onClick={() => void pick(true)}>
+                  导入文件夹
+                </button>
+              </div>
             )}
           </div>
         ) : (
@@ -303,11 +354,18 @@ export function App() {
         )}
       </main>
 
-      <button className="m-fab" aria-label="导入" onClick={() => void pick()}>
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-          <path d="M12 5v14M5 12h14" />
-        </svg>
-      </button>
+      <div className="m-fabs">
+        <button className="m-fab ghost" aria-label="导入文件夹" title="导入文件夹" onClick={() => void pick(true)}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 7.5A1.5 1.5 0 014.5 6h4l2 2.5h7A1.5 1.5 0 0119 10v7.5A1.5 1.5 0 0117.5 19h-13A1.5 1.5 0 013 17.5z" />
+          </svg>
+        </button>
+        <button className="m-fab" aria-label="导入" onClick={() => void pick()}>
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+      </div>
 
       {sheet && (
         <div className="m-sheet-bg" onClick={() => setSheet(null)}>

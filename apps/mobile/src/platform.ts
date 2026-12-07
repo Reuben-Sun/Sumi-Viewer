@@ -12,6 +12,8 @@ export interface BookRef {
 export interface MobileFiles {
   readonly native: boolean;
   pick(): Promise<BookRef[]>;
+  /** 选一个目录并递归扫出里面的书（绕开机型选择器不列未知扩展名的问题） */
+  pickFolder(): Promise<BookRef[]>;
   open(ref: BookRef): Promise<RandomAccessReader>;
   release(ref: BookRef): Promise<void>;
   exists(ref: BookRef): Promise<boolean>;
@@ -21,12 +23,15 @@ export interface MobileFiles {
   keepScreenOn(on: boolean): Promise<void>;
   /** 音量键翻页开关（仅阅读时占用音量键） */
   setVolumeKeys(on: boolean): Promise<void>;
+  /** 阅读亮度：-1 = 跟随系统，0.05~1 = 固定 */
+  setBrightness(value: number): Promise<void>;
   onHardwareKey(cb: (k: { key: 'up' | 'down' }) => void): Promise<() => void>;
 }
 
 // ───────────────────────── Android 原生插件 ─────────────────────────
 interface SumiFilesPlugin {
   pick(): Promise<{ files: BookRef[] }>;
+  pickFolder(): Promise<{ files: BookRef[] }>;
   open(o: { uri: string }): Promise<{ handle: number; size: number }>;
   read(o: { handle: number; offset: number; length: number }): Promise<{ data: string }>;
   close(o: { handle: number }): Promise<void>;
@@ -35,6 +40,7 @@ interface SumiFilesPlugin {
   getLaunchFile(): Promise<{ file?: BookRef }>;
   keepScreenOn(o: { on: boolean }): Promise<void>;
   setVolumeKeys(o: { on: boolean }): Promise<void>;
+  setBrightness(o: { value: number }): Promise<void>;
   addListener(ev: 'openFile', cb: (f: BookRef) => void): Promise<PluginListenerHandle>;
   addListener(ev: 'hardwareKey', cb: (k: { key: 'up' | 'down' }) => void): Promise<PluginListenerHandle>;
 }
@@ -100,6 +106,9 @@ const androidFiles: MobileFiles = {
   async pick() {
     return (await SumiFiles.pick()).files;
   },
+  async pickFolder() {
+    return (await SumiFiles.pickFolder()).files;
+  },
   async open(ref) {
     const { handle, size } = await SumiFiles.open({ uri: ref.uri });
     return new NativeReader(handle, size);
@@ -131,6 +140,9 @@ const androidFiles: MobileFiles = {
   async setVolumeKeys(on) {
     await SumiFiles.setVolumeKeys({ on }).catch(() => undefined);
   },
+  async setBrightness(value) {
+    await SumiFiles.setBrightness({ value }).catch(() => undefined);
+  },
   async onHardwareKey(cb) {
     const h = await SumiFiles.addListener('hardwareKey', cb);
     return () => void h.remove();
@@ -138,27 +150,37 @@ const androidFiles: MobileFiles = {
 };
 
 // ───────────────────────── 浏览器回落（开发 / 调试） ─────────────────────────
+function webPick(directory: boolean): Promise<BookRef[]> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = true;
+    if (directory) {
+      // Chromium：选整个目录（只取一层，与原生 pickFolder 行为接近）
+      input.setAttribute('webkitdirectory', '');
+    } else {
+      input.accept = '.mcomic,.pdf,.cbz,.zip,image/*,application/pdf';
+    }
+    input.onchange = async () => {
+      const out: BookRef[] = [];
+      for (const f of Array.from(input.files ?? [])) {
+        if (!f.name || f.name.startsWith('.')) continue;
+        if (!/\.(mcomic|cbz|zip|pdf|jpe?g|png|webp|avif|gif|bmp|jfxl|jxl)$/i.test(f.name)) continue;
+        const uri = `idb:${crypto.randomUUID()}`;
+        await idbPut('files', uri, f);
+        out.push({ uri, name: f.name, size: f.size });
+      }
+      resolve(out);
+    };
+    input.oncancel = () => resolve([]);
+    input.click();
+  });
+}
+
 const webFiles: MobileFiles = {
   native: false,
-  pick() {
-    return new Promise((resolve) => {
-      const input = document.createElement('input');
-      input.type = 'file';
-      input.multiple = true;
-      input.accept = '.mcomic,.pdf,.cbz,.zip,image/*,application/pdf';
-      input.onchange = async () => {
-        const out: BookRef[] = [];
-        for (const f of Array.from(input.files ?? [])) {
-          const uri = `idb:${crypto.randomUUID()}`;
-          await idbPut('files', uri, f);
-          out.push({ uri, name: f.name, size: f.size });
-        }
-        resolve(out);
-      };
-      input.oncancel = () => resolve([]);
-      input.click();
-    });
-  },
+  pick: () => webPick(false),
+  pickFolder: () => webPick(true),
   async open(ref) {
     const f = await idbGet<File>('files', ref.uri);
     if (!f) throw new Error('文件已不存在');
@@ -186,6 +208,7 @@ const webFiles: MobileFiles = {
   },
   async keepScreenOn() {},
   async setVolumeKeys() {},
+  async setBrightness() {},
   async onHardwareKey() {
     return () => undefined;
   },

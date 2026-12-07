@@ -51,6 +51,14 @@ export function ReaderView({ path, paths, title }: { path?: string; paths?: stri
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, imageList]);
 
+  const item = path ? library.byPath(path) : undefined;
+  // 书签改动要立刻反映到顶栏图标，故本地留一份状态，切书时从库同步
+  const [bookmarks, setBookmarks] = useState<string[]>(item?.bookmarks ?? []);
+  useEffect(() => {
+    setBookmarks((path ? library.byPath(path)?.bookmarks : undefined) ?? []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path]);
+
   /** 多张图片的场景：给出“转成 MCOMIC 收藏”的入口 */
   const convert = paths?.length ? () => void app.newFromPaths(paths) : undefined;
 
@@ -82,6 +90,11 @@ export function ReaderView({ path, paths, title }: { path?: string; paths?: stri
         settings={library.data.readerSettings}
         onSettingsChange={(s) => library.update((d) => ({ ...d, readerSettings: s }))}
         onProgress={onProgress}
+        bookmarks={bookmarks}
+        onBookmarksChange={(ids) => {
+          setBookmarks(ids);
+          if (item) library.setBookmarks(item.id, ids);
+        }}
         onClose={app.goLibrary}
         actions={
           <button

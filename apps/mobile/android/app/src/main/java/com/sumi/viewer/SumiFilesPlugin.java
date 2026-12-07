@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
+import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.view.WindowManager;
@@ -127,6 +128,84 @@ public class SumiFilesPlugin extends Plugin {
         ret.put("files", files);
         call.resolve(ret);
     }
+
+    // ───────────────────────── 选文件夹（递归扫书） ─────────────────────────
+    /**
+     * 有些机型（如 vivo）的选择器只列系统索引过的类型，.mcomic 根本不在列表里。
+     * 选一个目录（SAF 目录树，持久授权）比逐个选文件更可靠，也方便一次导入整个合集。
+     */
+    @PluginMethod
+    public void pickFolder(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(call, intent, "pickFolderResult");
+    }
+
+    @ActivityCallback
+    private void pickFolderResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        Intent data = result.getData();
+        if (result.getResultCode() != Activity.RESULT_OK || data == null || data.getData() == null) {
+            JSObject empty = new JSObject();
+            empty.put("files", new JSArray());
+            call.resolve(empty);
+            return;
+        }
+        final Uri tree = data.getData();
+        try {
+            getContext().getContentResolver().takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (Exception ignored) {
+        }
+        io.execute(() -> {
+            JSArray out = new JSArray();
+            try {
+                walk(tree, DocumentsContract.getTreeDocumentId(tree), out, 0);
+            } catch (Exception ignored) {
+            }
+            JSObject ret = new JSObject();
+            ret.put("files", out);
+            Activity act = getActivity();
+            if (act != null) act.runOnUiThread(() -> call.resolve(ret));
+        });
+    }
+
+    private static final int MAX_FOLDER_DEPTH = 3;
+
+    private void walk(Uri tree, String documentId, JSArray out, int depth) {
+        if (depth > MAX_FOLDER_DEPTH) return;
+        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, documentId);
+        String[] cols = { DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE };
+        java.util.List<String> subdirs = new java.util.ArrayList<>();
+        try (Cursor c = getContext().getContentResolver().query(children, cols, null, null, null)) {
+            while (c != null && c.moveToNext()) {
+                String id = c.getString(0);
+                String name = c.getString(1);
+                String mime = c.getString(2);
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                    subdirs.add(id);
+                } else if (isBookName(name)) {
+                    JSObject f = describe(DocumentsContract.buildDocumentUriUsingTree(tree, id), false);
+                    if (f != null) out.put(f);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        for (String d : subdirs) walk(tree, d, out, depth + 1);
+    }
+
+    private static boolean isBookName(String name) {
+        if (name == null) return false;
+        String n = name.toLowerCase(java.util.Locale.ROOT);
+        for (String ext : BOOK_EXTENSIONS) {
+            if (n.endsWith(ext)) return true;
+        }
+        return false;
+    }
+
+    private static final String[] BOOK_EXTENSIONS = {
+        ".mcomic", ".cbz", ".zip", ".pdf",
+        ".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif", ".bmp", ".jfif", ".jxl"
+    };
 
     private JSObject describe(Uri uri, boolean persist) {
         ContentResolver cr = getContext().getContentResolver();
@@ -253,6 +332,23 @@ public class SumiFilesPlugin extends Plugin {
     @PluginMethod
     public void setVolumeKeys(PluginCall call) {
         volumeKeys = Boolean.TRUE.equals(call.getBoolean("on", false));
+        call.resolve();
+    }
+
+    /** 阅读亮度：-1 跟随系统，否则 0.05~1；退出阅读器时传 -1 还原 */
+    @PluginMethod
+    public void setBrightness(PluginCall call) {
+        Double v = call.getDouble("value");
+        float b = (v == null || v < 0) ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                : (float) Math.min(1, Math.max(0.05, v));
+        Activity act = getActivity();
+        if (act != null) {
+            act.runOnUiThread(() -> {
+                WindowManager.LayoutParams lp = act.getWindow().getAttributes();
+                lp.screenBrightness = b;
+                act.getWindow().setAttributes(lp);
+            });
+        }
         call.resolve();
     }
 

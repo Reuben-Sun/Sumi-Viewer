@@ -266,10 +266,17 @@ textarea {
   font-weight: var(--fw-medium);
   font-size: var(--fs-lg);
 }
-.m-fab {
+.m-fabs {
   position: fixed;
   right: calc(var(--sar) + 20px);
   bottom: calc(var(--sab) + 24px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+  z-index: 20;
+}
+.m-fab {
   width: 52px;
   height: 52px;
   border-radius: var(--r-lg);
@@ -282,6 +289,24 @@ textarea {
 }
 .m-fab:active {
   transform: scale(0.95);
+}
+.m-fab.ghost {
+  width: 46px;
+  height: 46px;
+  background: var(--surface-raised);
+  color: var(--fg-secondary);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-md);
+}
+.m-empty-actions {
+  display: flex;
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
+}
+.m-btn.ghost {
+  background: transparent;
+  color: var(--fg-secondary);
+  border: 1px solid var(--hairline);
 }
 .m-sheet-bg {
   position: fixed;
@@ -393,4 +418,40 @@ textarea {
 .m-reader .sumi-btn {
   height: 32px;
   min-width: 32px;
+}
+
+/* 阅读亮度：浮在页码条上方，点顶栏太阳按钮开关 */
+.m-brightness {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(var(--sab) + 62px);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5);
+  border-radius: var(--r-lg);
+  background: var(--surface-raised);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-lg, 0 12px 32px rgba(0, 0, 0, 0.45));
+}
+.m-brightness-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--fs-md);
+  color: var(--fg-secondary);
+}
+.m-brightness-reset {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: var(--fs-md);
+  padding: 4px 8px;
+  border-radius: var(--r-sm);
+}
+.m-brightness-slider {
+  width: 100%;
+  accent-color: var(--accent);
 }

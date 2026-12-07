@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { PageCache, type CachedPage } from './cache';
+import { addBookmark, isBookmarked, removeBookmark, toggleBookmark } from './bookmarks';
 import { setExternalNav } from './external';
+import { parsePageInput } from './jump';
 import type { BookSource, PageSize } from './sources';
 import { Icon } from './icons';
 
@@ -37,6 +39,9 @@ export interface ReaderProps {
   onSettingsChange?: (s: ReaderSettings) => void;
   onProgress?: (page: number, pageId: string, pageCount: number) => void;
   onClose?: () => void;
+  /** 书签页 ID 列表（page_id，重排后仍有效）；不传则不显示书签按钮 */
+  bookmarks?: string[];
+  onBookmarksChange?: (ids: string[]) => void;
   /** 顶栏额外按钮（如桌面端"编辑"） */
   actions?: ReactNode;
   /** 自定义全屏（移动端隐藏系统栏） */
@@ -250,9 +255,50 @@ function PagedView({ source, cache, spread, spreadKey, rtl, fit, navigate, toggl
   const tapTimer = useRef<number | null>(null);
   const lastTap = useRef(0);
 
+  // 长按连续翻页：按住左/右区域自动翻，松手停
+  const navRef = useRef(navigate);
+  navRef.current = navigate;
+  const hold = useRef<{ t: number | null; i: number | null; fired: boolean }>({ t: null, i: null, fired: false });
+  const stopHold = useCallback(() => {
+    if (hold.current.t) {
+      clearTimeout(hold.current.t);
+      hold.current.t = null;
+    }
+    if (hold.current.i) {
+      clearInterval(hold.current.i);
+      hold.current.i = null;
+    }
+  }, []);
+  useEffect(() => stopHold, [stopHold]);
+
+  const startHold = (clientX: number) => {
+    const el = stageRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const x = (clientX - rect.left) / Math.max(1, rect.width);
+    const dir = x < 0.3 ? (rtl ? 1 : -1) : x > 0.7 ? (rtl ? -1 : 1) : 0;
+    if (!dir || viewRef.current.z > 1.01) return;
+    stopHold();
+    hold.current = {
+      fired: false,
+      i: null,
+      t: window.setTimeout(() => {
+        hold.current.t = null;
+        hold.current.fired = true;
+        navigator.vibrate?.(8);
+        navRef.current(dir);
+        hold.current.i = window.setInterval(() => navRef.current(dir), 320);
+      }, 480),
+    };
+  };
+
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
-    (e.target as Element).setPointerCapture?.(e.pointerId);
+    try {
+      (e.target as Element).setPointerCapture?.(e.pointerId);
+    } catch {
+      // 合成事件 / 指针已释放时浏览器会抛 NotFoundError，不影响后续手势
+    }
     ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const v = viewRef.current;
     if (ptrs.current.size === 2) {
@@ -267,6 +313,7 @@ function PagedView({ source, cache, spread, spreadKey, rtl, fit, navigate, toggl
       };
     } else if (ptrs.current.size === 1) {
       gesture.current = { sx: e.clientX, sy: e.clientY, t: Date.now(), moved: 0, v0: v };
+      startHold(e.clientX);
     }
   };
 
@@ -277,6 +324,7 @@ function PagedView({ source, cache, spread, spreadKey, rtl, fit, navigate, toggl
     if (!g) return;
     const rect = stageRef.current!.getBoundingClientRect();
     if (g.pinch && ptrs.current.size >= 2) {
+      stopHold();
       const [a, b] = [...ptrs.current.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y);
       const mx = (a.x + b.x) / 2;
@@ -296,6 +344,7 @@ function PagedView({ source, cache, spread, spreadKey, rtl, fit, navigate, toggl
     const dx = e.clientX - g.sx;
     const dy = e.clientY - g.sy;
     g.moved = Math.max(g.moved, Math.hypot(dx, dy));
+    if (g.moved > 10) stopHold();
     const canPan = g.v0.z > 1.01 || ch > H + 1 || cw > W + 1;
     if (canPan) setView(clampView({ z: g.v0.z, px: g.v0.px + dx, py: g.v0.py + dy }));
   };
@@ -310,6 +359,10 @@ function PagedView({ source, cache, spread, spreadKey, rtl, fit, navigate, toggl
       return;
     }
     gesture.current = null;
+    const held = hold.current.fired;
+    hold.current.fired = false;
+    stopHold();
+    if (held) return; // 长按已经在连续翻页，不再当成点击
     const dx = e.clientX - g.sx;
     const dy = e.clientY - g.sy;
     const dt = Date.now() - g.t;
@@ -686,7 +739,30 @@ export function Reader(props: ReaderProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, [navigate, jumpTo, rtl, n, mode, onClose, toggleFullscreen, setUi]);
 
-  const toggleUi = useCallback(() => setUi((u) => !u), [setUi]);
+  // 跳页输入
+  const [jumpOpen, setJumpOpen] = useState(false);
+  const [jumpDraft, setJumpDraft] = useState('');
+  // 书签面板
+  const [marksOpen, setMarksOpen] = useState(false);
+
+  const toggleUi = useCallback(() => {
+    setMarksOpen(false);
+    setUi((u) => !u);
+  }, [setUi]);
+
+  const commitJump = () => {
+    const idx = parsePageInput(jumpDraft, n);
+    if (idx !== null) jumpTo(idx);
+    setJumpOpen(false);
+  };
+
+  // 书签（以 page_id 为键）
+  const bookmarks = props.bookmarks;
+  const onBookmarksChange = props.onBookmarksChange;
+  const currentId = source.pageIds[page] ?? '';
+  const marked = isBookmarked(bookmarks, currentId);
+  const editMarks = (fn: (list: readonly string[]) => string[]) => onBookmarksChange?.(fn(bookmarks ?? []));
+
   const pageLabel =
     mode === 'double' && spreads[spreadIdx]?.length === 2
       ? `${spreads[spreadIdx][0] + 1}-${spreads[spreadIdx][1] + 1}`
@@ -781,6 +857,15 @@ export function Reader(props: ReaderProps) {
               {settings.fit === 'width' ? Icon.fitWidth : Icon.fitPage}
             </button>
           )}
+          {onBookmarksChange && (
+            <button
+              className={`sumi-btn ${marked ? 'active' : ''}`}
+              title={marked ? '当前页已加书签' : '书签'}
+              onClick={() => setMarksOpen((o) => !o)}
+            >
+              {marked ? Icon.bookmarkOn : Icon.bookmark}
+            </button>
+          )}
           {actions}
           {!compact && (
             <button className="sumi-btn" title="全屏 (F)" onClick={toggleFullscreen}>
@@ -791,9 +876,35 @@ export function Reader(props: ReaderProps) {
       </div>
 
       <div className="sumi-bottombar" onPointerDown={(e) => e.stopPropagation()}>
-        <span className="sumi-pageno">
-          {pageLabel} / {n}
-        </span>
+        {jumpOpen ? (
+          <input
+            className="sumi-jump"
+            autoFocus
+            inputMode="numeric"
+            enterKeyHint="go"
+            value={jumpDraft}
+            aria-label="跳转到页"
+            onChange={(e) => setJumpDraft(e.target.value)}
+            onFocus={(e) => e.target.select()}
+            onBlur={() => setJumpOpen(false)}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === 'Enter') commitJump();
+              else if (e.key === 'Escape') setJumpOpen(false);
+            }}
+          />
+        ) : (
+          <button
+            className="sumi-pageno"
+            title="点击输入页码跳转"
+            onClick={() => {
+              setJumpDraft(String(page + 1));
+              setJumpOpen(true);
+            }}
+          >
+            {pageLabel} / {n}
+          </button>
+        )}
         <input
           className="sumi-slider"
           type="range"
@@ -804,6 +915,49 @@ export function Reader(props: ReaderProps) {
           onChange={(e) => jumpTo(Number(e.target.value))}
         />
       </div>
+
+      {marksOpen && onBookmarksChange && (
+        <div className="sumi-panel" onPointerDown={(e) => e.stopPropagation()}>
+          <div className="sumi-panel-title">书签</div>
+          <button
+            className="sumi-panel-row primary"
+            onClick={() => editMarks((list) => toggleBookmark(list, currentId))}
+          >
+            {marked ? '取消当前页书签' : `收藏当前页（第 ${page + 1} 页）`}
+          </button>
+          {(bookmarks ?? []).length === 0 ? (
+            <div className="sumi-panel-empty">还没有书签</div>
+          ) : (
+            (bookmarks ?? []).map((id) => {
+              const idx = source.pageIds.indexOf(id);
+              return (
+                <div key={id} className="sumi-panel-row">
+                  <button
+                    className="sumi-panel-row sumi-panel-page"
+                    style={{ background: 'transparent', padding: 0 }}
+                    title={idx < 0 ? '该页已不在文件中' : `跳到第 ${idx + 1} 页`}
+                    onClick={() => {
+                      if (idx < 0) return;
+                      jumpTo(idx);
+                      setMarksOpen(false);
+                    }}
+                  >
+                    {idx < 0 ? '已失效' : `第 ${idx + 1} 页`}
+                  </button>
+                  <button
+                    className="sumi-panel-del"
+                    title="删除书签"
+                    style={{ border: 0, background: 'transparent' }}
+                    onClick={() => editMarks((list) => removeBookmark(list, id))}
+                  >
+                    ✕
+                  </button>
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
     </div>
   );
 }

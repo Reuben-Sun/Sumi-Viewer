@@ -94,8 +94,20 @@ node scripts/android-eval.mjs "document.querySelector('.sumi-pageno')?.textConte
 node scripts/android-eval.mjs --json "({w: innerWidth, h: innerHeight})"
 ```
 
-发布版请在 `apps/mobile/android/app/build.gradle` 配置 `signingConfigs`，然后 `npm run android:release -w @sumi/mobile`。
+发布包签名（`keystore.properties` 与本机 keystore 都不入库）：
 
+```bash
+cd apps/mobile/android
+keytool -genkeypair -v -keystore sumi-release.jks -alias sumi \
+  -keyalg RSA -keysize 2048 -validity 10000
+printf 'storeFile=sumi-release.jks\nstorePassword=***\nkeyAlias=sumi\nkeyPassword=***\n' > keystore.properties
+./gradlew assembleRelease   # → apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+```
+
+没有 `keystore.properties` 时 release 任务照常编译（不签名），日常 `assembleDebug` 不受影响。
+R8 会保留 Capacitor 插件（`proguard-rules.pro` 里按注解保留），已在真机验证过 release 包的 SAF 导入与大文件随机读。
+
+发布版请在 `apps/mobile/android/app/build.gradle` 配置 `signingConfigs`，然后 `npm run android:release -w @sumi/mobile`。
 ## 关键实现说明
 
 | 设计文档 | 实现 |
@@ -108,6 +120,9 @@ node scripts/android-eval.mjs --json "({w: innerWidth, h: innerHeight})"
 | 进度 §8.3 | 以 `page_id` 为键，重排 / 替换后仍指向同一页 |
 | Android 读取 | SAF 持久授权引用原文件；随机读走 WebView 拦截路由 `/_sumi/read`（二进制，免 base64） |
 | Android 阅读体验 | 沉浸式全屏 + 常亮；音量键翻页（仅阅读器内占用，由 `MainActivity.dispatchKeyEvent` 转发到 `@sumi/reader` 的 `externalNav` 通道）；顶栏/底条高度用 CSS 变量，舞台按变量让位，UI 显示时不遮画面 |
+| 跳页 / 书签 / 连翻 | `@sumi/reader`：点页码输入（`parsePageInput` 支持 `12`、`12/300`、全角、小数，超范围钳到首尾）；书签以 `page_id` 为键（重排后仍指向同一页），面板可跳转/删除；按住左右区域 480ms 后每 320ms 自动翻页，移动或双指即停 |
+| 阅读亮度 | Android `WindowManager.LayoutParams.screenBrightness`（-1 跟随系统，0.05~1 固定），退出阅读器还原；UI 百分比下限 10% 防止拖到全黑 |
+| 导入文件夹 | SAF `ACTION_OPEN_DOCUMENT_TREE` + `DocumentsContract` 递归扫描（深度 3），绕开 vivo 等选择器不列未知扩展名（`.mcomic`）的问题，也支持一次导入整个合集 |
 
 ## 后续
 

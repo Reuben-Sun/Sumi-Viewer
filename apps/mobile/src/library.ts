@@ -17,6 +17,7 @@ export interface MobileItem {
   addedAt: number;
   lastOpenedAt?: number;
   progress?: { page: number; pageId: string; pageCount: number };
+  bookmarks?: string[];
   missing?: boolean;
   error?: string;
 }
@@ -28,10 +29,12 @@ interface State {
   loaded: boolean;
   importing: { done: number; total: number } | null;
   readerSettings: Partial<ReaderSettings>;
+  /** 阅读亮度：-1 = 跟随系统，0.05~1 = 固定 */
+  brightness: number;
   sort: SortKey;
 }
 
-let state: State = { items: [], loaded: false, importing: null, readerSettings: {}, sort: 'recent' };
+let state: State = { items: [], loaded: false, importing: null, readerSettings: {}, brightness: -1, sort: 'recent' };
 const listeners = new Set<() => void>();
 const set = (p: Partial<State>) => {
   state = { ...state, ...p };
@@ -86,17 +89,23 @@ export function thumbUrl(id: string): Promise<string | null> {
 export const mobileLibrary = {
   async load() {
     const items = await idbAll<MobileItem>('items');
-    const kv = (await idbGet<{ readerSettings?: Partial<ReaderSettings>; sort?: SortKey }>('kv', 'settings')) ?? {};
-    set({ items, loaded: true, readerSettings: kv.readerSettings ?? {}, sort: kv.sort ?? 'recent' });
+    const kv = (await idbGet<{ readerSettings?: Partial<ReaderSettings>; sort?: SortKey; brightness?: number }>('kv', 'settings')) ?? {};
+    set({
+      items,
+      loaded: true,
+      readerSettings: kv.readerSettings ?? {},
+      brightness: typeof kv.brightness === 'number' ? kv.brightness : -1,
+      sort: kv.sort ?? 'recent',
+    });
   },
 
   get state() {
     return state;
   },
 
-  saveSettings(p: { readerSettings?: Partial<ReaderSettings>; sort?: SortKey }) {
+  saveSettings(p: { readerSettings?: Partial<ReaderSettings>; sort?: SortKey; brightness?: number }) {
     set(p);
-    void idbPut('kv', 'settings', { readerSettings: state.readerSettings, sort: state.sort });
+    void idbPut('kv', 'settings', { readerSettings: state.readerSettings, sort: state.sort, brightness: state.brightness });
   },
 
   async put(it: MobileItem) {

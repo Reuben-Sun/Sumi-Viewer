@@ -33,6 +33,8 @@ export interface LibraryItem {
   addedAt: number;
   lastOpenedAt?: number;
   progress?: Progress;
+  /** 书签页（page_id，重排后仍指向同一张图） */
+  bookmarks?: string[];
   favorite?: boolean;
   missing?: boolean;
   rating?: number;
@@ -171,6 +173,7 @@ class LibraryStore {
         addedAt: prev?.addedAt ?? Date.now(),
         lastOpenedAt: prev?.lastOpenedAt,
         progress: prev?.progress,
+        bookmarks: prev?.bookmarks,
         favorite: prev?.favorite,
         rating: prev?.rating,
         note: prev?.note,
@@ -338,6 +341,10 @@ class LibraryStore {
 
   setProgress(id: string, p: Progress) {
     this.patchItem(id, { progress: p, lastOpenedAt: Date.now() });
+  }
+
+  setBookmarks(id: string, bookmarks: string[]) {
+    this.patchItem(id, { bookmarks });
   }
 }
 

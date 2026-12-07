@@ -27,3 +27,8 @@ packages/.tmp/
 # 交叉编译产物（由 npm run build:shell-ext 生成）
 apps/desktop/shell-ext/
 apps/desktop/release/
+
+# Android 发布签名（本机文件，不入库）
+apps/mobile/android/keystore.properties
+*.jks
+*.keystore
