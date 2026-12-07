@@ -64,6 +64,7 @@ async function cmdInfo(path: string) {
   console.log(`槽状态:    A=${a.slots[0].status}${a.slots[0].header ? `(seq ${a.slots[0].header.seq})` : ''}  B=${a.slots[1].status}${a.slots[1].header ? `(seq ${a.slots[1].header.seq})` : ''}`);
   console.log(`标题:      ${a.meta.title || '(无)'}`);
   console.log(`作者:      ${a.meta.author.join(', ') || '(无)'}`);
+  if (a.meta.tags?.length) console.log(`标签:      ${a.meta.tags.join(', ')}`);
   if (a.meta.series) console.log(`系列:      ${a.meta.series} ${a.meta.volume ?? ''}`);
   console.log(`阅读方向:  ${a.meta.readingDirection}`);
   console.log(`页数:      ${a.pageCount}`);

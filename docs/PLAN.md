@@ -47,6 +47,8 @@ apps/
 - 素材库：添加文件夹扫描、封面缓存、搜索、标签、系列合集、最近阅读、文件移动重认（size+mtime+hash）
 - 导入：图片文件夹（自然排序）/ CBZ / PDF（150–200 DPI 渲染）/ 拖拽图片 → 转码（保留原图 / WebP / JPEG，灰度无损择优）→ 打包
 - 编辑器：缩略图网格、多选、拖拽重排、删除、插入、替换、设封面、元数据面板、阅读方向、撤销/重做、Fast Save、另存为、整理空间(Compact)、导出 CBZ / 图片目录
+- 导入：`.cbz` / `.zip` 拖入默认转 MCOMIC（按编码设置转码并落盘，原包不动；多包各转一本；Shift 拖入保持原样入库）
+- 标签：库层标签只存 `library.json`；「写回文件」把标签落到文件上——MCOMIC 写 `meta.tags`，其他写同目录 `<文件>.sumi.json`，索引时用随行 JSON 兜底恢复
 - 阅读器窗口，文件关联 `.mcomic/.cbz/.pdf`，单实例 + 命令行打开
 - electron-builder：Windows x64 NSIS
 

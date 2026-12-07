@@ -2,7 +2,7 @@
 
 漫画 / PDF 阅读器 + MCOMIC 漫画容器编辑器。
 
-- **Windows 编辑器**（Electron）：Eagle 式资料库、MCOMIC 编辑（拖拽排序 / 插入 / 删除 / 替换 / 封面 / 元数据 / 撤销重做 / Fast Save / 整理空间）、导入（图片文件夹 / CBZ / PDF）、导出（CBZ / 图片）、阅读器
+- **Windows 编辑器**（Electron）：Eagle 式资料库（文件留在原处，只建索引）、MCOMIC 编辑（拖拽排序 / 插入 / 删除 / 替换 / 封面 / 元数据 / 撤销重做 / Fast Save / 整理空间）、导入（图片文件夹 / CBZ / PDF，压缩包拖入默认转 MCOMIC）、导出（CBZ / 图片）、阅读器
 - **Android 阅读器**（Capacitor）：书架、继续阅读、MCOMIC / PDF / CBZ 阅读、“用其他应用打开”
 - **iPadOS**（后续）：复用移动端 Web UI，`npx cap add ios` + iOS 版文件插件
 
@@ -123,6 +123,8 @@ R8 会保留 Capacitor 插件（`proguard-rules.pro` 里按注解保留），已
 | 跳页 / 书签 / 连翻 | `@sumi/reader`：点页码输入（`parsePageInput` 支持 `12`、`12/300`、全角、小数，超范围钳到首尾）；书签以 `page_id` 为键（重排后仍指向同一页），面板可跳转/删除；按住左右区域 480ms 后每 320ms 自动翻页，移动或双指即停 |
 | 阅读亮度 | Android `WindowManager.LayoutParams.screenBrightness`（-1 跟随系统，0.05~1 固定），退出阅读器还原；UI 百分比下限 10% 防止拖到全黑 |
 | 导入文件夹 | SAF `ACTION_OPEN_DOCUMENT_TREE` + `DocumentsContract` 递归扫描（深度 3），绕开 vivo 等选择器不列未知扩展名（`.mcomic`）的问题，也支持一次导入整个合集 |
+| 标签写回 | 「写回文件」：MCOMIC 写 `meta.tags`（快存，只追加）；CBZ/PDF 写同目录 `<文件>.sumi.json`（不动原文件）。索引时若库条目丢失，用随行 JSON 把标签找回来 |
+| 压缩包自动转换 | 拖入 / 打开的 `.cbz`、`.zip` 默认按当前编码设置转码（默认 WebP q92，黑白与无损择小）写成 `原名.mcomic`，原包不动；多个压缩包各转一本；`Shift` 拖入则跳过转换，直接当书入库 |
 
 ## 后续
 

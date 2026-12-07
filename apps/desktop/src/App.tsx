@@ -6,8 +6,10 @@ import { AppCtx, type AppActions } from './context';
 import { library } from './lib/library';
 import { installIpcZstd, ipcFS, statPath, sumi } from './lib/sumi';
 import { importPaths, type ImportProgress } from './lib/importer';
+import { writeBackTags as writeBackToFiles } from './lib/writeback';
 import { makeCover } from './lib/encode';
-import { bookKindOfPath, stem } from './lib/util';
+import { basename, bookKindOfPath, fmtBytes, joinPath, stem } from './lib/util';
+import { uniqueName } from './lib/naming';
 import { LibraryView } from './views/LibraryView';
 import { ReaderView } from './views/ReaderView';
 import { EditorView } from './views/EditorView';
@@ -164,8 +166,63 @@ export function App() {
     [busy, closeEditor, leaveEditor, toast],
   );
 
-  const openPaths = useCallback(
+  /** 一个路径组 → 一个 .mcomic（目录/图片集合成一本，压缩包单独转） */
+  const convertOne = useCallback(
+    async (paths: string[], open: boolean) => {
+      const r = await busy('正在转换为 MCOMIC', (p) => importPaths(paths, library.data.encode, p));
+      if (!r.pages.length) {
+        toast(`没有可转换的图片${r.errors.length ? '：' + r.errors[0] : ''}`, 'error');
+        return;
+      }
+      const src = paths[0];
+      const dir = src.replace(/[\\/][^\\/]+$/, '') || src;
+      const taken = new Set<string>((await sumi.fs.readDir(dir)).map((e: { name: string }) => e.name));
+      const target = joinPath(dir, uniqueName(taken, stem(src), '.mcomic'));
+      const ed = Editor.create({ ...r.meta, title: r.meta.title || stem(src) }, ipcFS);
+      ed.insert(0, r.pages);
+      try {
+        ed.setCover(await makeCover(r.pages[0].bytes), ed.pages[0].pageId);
+      } catch {
+        /* 无封面时回落第 1 页 */
+      }
+      const saved = await busy('正在写入 MCOMIC', () => ed.saveAs(target));
+      await ed.close();
+      await library.addFiles([target]);
+      const enc = library.data.encode;
+      const q = enc.codec === 'original' ? '原图' : enc.quality >= 100 ? '无损' : `q${enc.quality}`;
+      toast(
+        `已转为 ${basename(target)}：${r.pages.length} 页 · ${fmtBytes(saved.after)}（${enc.codec === 'original' ? '原图' : enc.codec.toUpperCase()} · ${q}）${r.errors.length ? `，${r.errors.length} 个错误` : ''}`,
+        r.errors.length ? 'error' : 'ok',
+      );
+      if (open) await openReader(target);
+    },
+    [busy, openReader, toast],
+  );
+
+  /**
+   * 拖入/打开的 .zip、.cbz 默认转成 MCOMIC 落盘：
+   * 解码 → 按当前编码设置转码（默认 WebP q92，黑白择优）→ 写成 `原名.mcomic`。
+   * 原压缩包保持不动；同名已存在则用 `原名 (1).mcomic`。
+   * 多个压缩包各自转成一本；目录 / 图片集合仍然合成一本。
+   */
+  const convertArchives = useCallback(
     async (paths: string[]) => {
+      if (!paths.length) return;
+      const archives = paths.filter((p) => /\.(cbz|zip)$/i.test(p));
+      const rest = paths.filter((p) => !archives.includes(p));
+      try {
+        for (const a of archives) await convertOne([a], archives.length + rest.length === 1);
+        if (rest.length) await convertOne(rest, archives.length === 0 && rest.length > 0);
+      } catch (e) {
+        toast(`转换失败：${(e as Error).message}`, 'error');
+      }
+    },
+    [convertOne, toast],
+  );
+
+  const openPaths = useCallback(
+    async (paths: string[], opts: { convertArchives?: boolean } = {}) => {
+      const convert = opts.convertArchives !== false;
       const books: string[] = [];
       const images: string[] = [];
       const imports: string[] = [];
@@ -174,7 +231,9 @@ export function App() {
         if (!st) continue;
         const kind = st.isDir ? null : bookKindOfPath(p);
         if (kind === 'image') images.push(p);
-        else if (kind && !/\.zip$/i.test(p)) books.push(p);
+        // .cbz / .zip 默认转成 MCOMIC（转换后才是完整体验：快存、书签、稳定页 ID）；
+        // Shift 拖入可以跳过转换，把压缩包直接当书入库
+        else if (kind === 'mcomic' || kind === 'pdf' || !convert) books.push(p);
         else imports.push(p);
       }
       if (books.length) {
@@ -185,9 +244,9 @@ export function App() {
       // 单张图片直接读；多张图片按自然顺序作为一本临时“书”读
       if (images.length === 1) await openReader(images[0]);
       else if (images.length > 1) await openImages(images);
-      if (imports.length) await newFromPaths(imports);
+      if (imports.length) await convertArchives(imports);
     },
-    [newFromPaths, openReader, openImages, toast],
+    [convertArchives, openReader, openImages, toast],
   );
 
   useEffect(() => {
@@ -239,6 +298,24 @@ export function App() {
       confirm,
       setEditorRef: (e) => {
         editorRef.current = e;
+      },
+      editorPath: () => editorRef.current?.path,
+      writeBackTags: async (items) => {
+        if (!items.length) return;
+        try {
+          const r = await busy('正在写回标签', () => writeBackToFiles(items, editorRef.current?.path ?? undefined));
+          await Promise.all(items.map((it) => library.refresh(it.path)));
+          const parts = [`MCOMIC ${r.mcomic} 本`, `随行 JSON ${r.sidecar} 本`];
+          if (r.unchanged) parts.push(`已在文件里 ${r.unchanged} 本`);
+          toast(
+            r.errors.length
+              ? `写回完成（${parts.join(' · ')}），${r.errors.length} 本失败：${r.errors[0]}`
+              : `已写回：${parts.join(' · ')}`,
+            r.errors.length ? 'error' : 'ok',
+          );
+        } catch (e) {
+          toast(`写回失败：${(e as Error).message}`, 'error');
+        }
       },
     }),
     [openReader, openEditor, newFromPaths, openPaths, goLibrary, toast, busy, confirm],

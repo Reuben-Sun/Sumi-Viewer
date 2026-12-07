@@ -711,9 +711,28 @@ export function Reader(props: ReaderProps) {
       const t = e.target as HTMLElement;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable) && (t as HTMLInputElement).type !== 'range') return;
       const k = e.key;
+      // 全局快捷键先处理：分页模式的箭键分支里有 else return，
+      // 放在后面会被它吞掉（曾经导致分页模式下 Esc 关不掉阅读器）
+      if (k === 'f' || k === 'F11') {
+        toggleFullscreen();
+        e.preventDefault();
+        return;
+      }
+      if (k === 'Escape') {
+        if (document.fullscreenElement) void document.exitFullscreen();
+        else onClose?.();
+        e.preventDefault();
+        return;
+      }
+      if (k === 'Tab') {
+        setUi((u) => !u);
+        e.preventDefault();
+        return;
+      }
       if (mode === 'scroll') {
         if (k === 'Home') jumpTo(0);
         else if (k === 'End') jumpTo(n - 1);
+        else return;
       } else {
         if (k === 'ArrowRight') navigate(rtl ? -1 : 1);
         else if (k === 'ArrowLeft') navigate(rtl ? 1 : -1);
@@ -726,13 +745,6 @@ export function Reader(props: ReaderProps) {
         else if (k === '0') setZoomCmd((z) => ({ n: z.n + 1, factor: 0 }));
         else return;
       }
-      if (k === 'f' || k === 'F11') toggleFullscreen();
-      else if (k === 'Escape') {
-        if (document.fullscreenElement) void document.exitFullscreen();
-        else onClose?.();
-      } else if (k === 'Tab') {
-        setUi((u) => !u);
-      } else if (!['Home', 'End', 'ArrowRight', 'ArrowLeft', 'PageDown', 'PageUp', ' ', 'ArrowDown', 'ArrowUp', '+', '=', '-', '0'].includes(k)) return;
       e.preventDefault();
     };
     window.addEventListener('keydown', onKey);

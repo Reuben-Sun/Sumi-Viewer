@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { Archive, initCore, readCover, toHex, uuidv4, xxh3, type ReadingDirection } from '@sumi/core';
 import { openBook, type ReaderSettings } from '@sumi/reader';
 import { IpcFile, statPath, sumi, walk } from './sumi';
+import { readSidecarTags } from './writeback';
 import { DEFAULT_ENCODE, makeThumb, type EncodeOptions } from './encode';
 import { BOOK_EXTS, basename, blobUrl, bookKindOfPath, pool, stem } from './util';
 
@@ -204,6 +205,14 @@ class LibraryStore {
           coverMime = c.type;
         }
         await src.close().catch(() => undefined);
+      }
+      // 非 MCOMIC：看看有没有随行标签文件（库索引丢失时靠它把标签找回来）
+      if (kind !== 'mcomic') {
+        const side = await readSidecarTags(path);
+        if (side) {
+          base.fileTags = side;
+          if (!prev?.tags?.length) base.tags = side;
+        }
       }
       if (coverBytes && !(await sumi.thumb.get(qh))) {
         try {

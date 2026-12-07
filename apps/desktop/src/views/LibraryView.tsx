@@ -94,6 +94,7 @@ export function LibraryView() {
   const [showSettings, setShowSettings] = useState(false);
   const menu = useMenu();
   const [, force] = useState(0);
+
   useEffect(() => {
     const un = library.subscribe(() => force((x) => x + 1));
     return () => void un();
@@ -207,7 +208,8 @@ export function LibraryView() {
     setDragOver(false);
     const paths = [...e.dataTransfer.files].map((f) => sumi.pathForFile(f)).filter(Boolean);
     if (!paths.length) return;
-    await app.openPaths(paths);
+    // Shift 拖入：不转换 .cbz/.zip，直接当书入库
+    await app.openPaths(paths, { convertArchives: !e.shiftKey });
   };
 
   const contextMenu = (e: React.MouseEvent, it: LibraryItem) => {
@@ -515,6 +517,20 @@ function Inspector({ item }: { item: LibraryItem }) {
           </div>
         </>
       )}
+      <div className="insp-actions" style={{ marginTop: 8 }}>
+        <button
+          className="btn"
+          style={{ width: '100%' }}
+          title={
+            item.kind === 'mcomic'
+              ? '把资料库标签写进文件内的 meta.tags（快存，只追加不重写）'
+              : '把资料库标签写进同目录的 .sumi.json（不改动原文件，标签随文件走）'
+          }
+          onClick={() => void app.writeBackTags([item])}
+        >
+          写回文件
+        </button>
+      </div>
       <div className="insp-label">备注</div>
       <textarea
         className="note"
@@ -587,6 +603,7 @@ function Inspector({ item }: { item: LibraryItem }) {
 }
 
 function MultiInspector({ items, onRemove }: { items: LibraryItem[]; onRemove: () => void }) {
+  const app = useApp();
   const [tag, setTag] = useState('');
   return (
     <div className="insp">
@@ -615,6 +632,9 @@ function MultiInspector({ items, onRemove }: { items: LibraryItem[]; onRemove: (
         </button>
       </div>
       <div className="insp-actions" style={{ marginTop: 16 }}>
+        <button className="btn" onClick={() => void app.writeBackTags(items)}>
+          写回标签
+        </button>
         <button className="btn" onClick={() => items.forEach((it) => library.patchItem(it.id, { favorite: true }))}>
           {Ico.star} 收藏
         </button>
