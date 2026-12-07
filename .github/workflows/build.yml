@@ -79,11 +79,18 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21 }
-      - uses: android-actions/setup-android@v3
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      # v3 的默认 packages 是 'tools platform-tools'，而旧版 sdkmanager 的 tools 包
+      # 早已从仓库下线，`sdkmanager tools` 会直接报 "Failed to find package 'tools'" 并以 1 退出。
+      # v4 的默认已改为只装 platform-tools；这里再显式声明构建需要的平台（
+      # 注意 Google 已改成小版本化命名：是 android-37.0，不是 android-37）。
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-37.0'
       - run: npm ci
       - run: npm run build:android
       - uses: actions/upload-artifact@v4
         with:
           name: sumi-viewer-android
           path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
