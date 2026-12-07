@@ -18,7 +18,8 @@
     "dev:mobile": "npm run dev -w @sumi/mobile",
     "build:android": "npm run android:build -w @sumi/mobile",
     "build:shell-ext": "node scripts/build-shell-ext.mjs --both",
-    "android:eval": "node scripts/android-eval.mjs"
+    "android:eval": "node scripts/android-eval.mjs",
+    "build:quicklook": "node scripts/build-quicklook.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

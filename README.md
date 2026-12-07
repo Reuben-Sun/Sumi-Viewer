@@ -108,6 +108,41 @@ printf 'storeFile=sumi-release.jks\nstorePassword=***\nkeyAlias=sumi\nkeyPasswor
 R8 会保留 Capacitor 插件（`proguard-rules.pro` 里按注解保留），已在真机验证过 release 包的 SAF 导入与大文件随机读。
 
 发布版请在 `apps/mobile/android/app/build.gradle` 配置 `signingConfigs`，然后 `npm run android:release -w @sumi/mobile`。
+### macOS 缩略图（Quick Look 扩展）
+
+Finder 里的封面缩略图由 `apps/desktop/macos/quicklook/SumiThumbnailProvider.swift` 提供，
+解析直接复用 `packages/shell-ext` 的 Rust 解析器（和 Windows Shell 扩展同一份代码，
+新增 C ABI：`packages/shell-ext/src/ffi.rs`）。
+
+不需要 Xcode 工程，一条命令构建 + 注册 + 自检：
+
+```bash
+npm run build:quicklook -- --register --test /path/to/book.mcomic
+# → apps/desktop/release/quicklook/SumiThumbnail.appex（ad-hoc 签名）
+# → 宿主 apps/desktop/release/quicklook/Sumi Viewer.app（含 com.sumi.mcomic 的 UTI 声明）
+# → thumbnail.png：QLThumbnailGenerator 实际生成的图（和 Finder 图标视图同一条链路）
+```
+
+`qlmanage -t` 对"只有缩略图扩展、没有预览扩展"的类型会一直等（扩展进程都不会启动），
+所以自检走 `QLThumbnailGenerator`；用它生成的 PNG 就是对 Finder 显示的缩略图。
+
+把扩展装进真正的 app：
+
+```bash
+npm run dist:mac
+npm run build:quicklook -- --embed "apps/desktop/release/mac/Sumi Viewer.app"
+```
+
+注意：
+
+- 本地是 ad-hoc 签名（`codesign --sign -`），够开发用；分发必须 Developer ID + 公证，
+  否则新系统会拒绝加载扩展。
+- 宿主 app 的 `Info.plist` 必须声明 `UTExportedTypeDeclarations`（`com.sumi.mcomic`），
+  否则 `.mcomic` 只是动态 UTI，QuickLook 根本不会想到我们；这一步 electron-builder 已在
+  `electron-builder.yml` 的 `mac.extendInfo` 里配好。
+- 扩展是沙箱的（`com.apple.security.app-sandbox`），只能读系统交给它的那个文件。
+- 换过扩展二进制后要重启 `quicklookd`，脚本在 `--register` 里已经做了。
+
 ## 关键实现说明
 
 | 设计文档 | 实现 |
@@ -124,6 +159,7 @@ R8 会保留 Capacitor 插件（`proguard-rules.pro` 里按注解保留），已
 | 阅读亮度 | Android `WindowManager.LayoutParams.screenBrightness`（-1 跟随系统，0.05~1 固定），退出阅读器还原；UI 百分比下限 10% 防止拖到全黑 |
 | 导入文件夹 | SAF `ACTION_OPEN_DOCUMENT_TREE` + `DocumentsContract` 递归扫描（深度 3），绕开 vivo 等选择器不列未知扩展名（`.mcomic`）的问题，也支持一次导入整个合集 |
 | 标签写回 | 「写回文件」：MCOMIC 写 `meta.tags`（快存，只追加）；CBZ/PDF 写同目录 `<文件>.sumi.json`（不动原文件）。索引时若库条目丢失，用随行 JSON 把标签找回来 |
+| macOS 缩略图 | Swift `QLThumbnailProvider`（`apps/desktop/macos/quicklook/`）+ Rust 静态库（`packages/shell-ext` 的 `mcomic_cover_bytes`）；手写 Info.plist / entitlements，`scripts/build-quicklook.mjs` 一条命令构建签名注册 |
 | 压缩包自动转换 | 拖入 / 打开的 `.cbz`、`.zip` 默认按当前编码设置转码（默认 WebP q92，黑白与无损择小）写成 `原名.mcomic`，原包不动；多个压缩包各转一本；`Shift` 拖入则跳过转换，直接当书入库 |
 
 ## 后续

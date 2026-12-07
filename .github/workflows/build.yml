@@ -71,6 +71,24 @@ jobs:
           name: sumi-shell-ext
           path: apps/desktop/shell-ext/*.dll
 
+  # macOS Quick Look 缩略图扩展：只做「能构建」的守卫（注册/显示需要 GUI 会话）
+  macos-quicklook:
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm run build:cli
+      - name: build quick look extension
+        run: npm run build:quicklook
+      - name: 检查扩展产物
+        run: |
+          file "apps/desktop/release/quicklook/SumiThumbnail.appex/Contents/MacOS/SumiThumbnail"
+          codesign -dv "apps/desktop/release/quicklook/SumiThumbnail.appex" 2>&1 | grep -E "Identifier|Signature"
+
   android:
     needs: test
     runs-on: ubuntu-latest

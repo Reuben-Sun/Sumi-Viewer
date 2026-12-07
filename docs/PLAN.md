@@ -66,11 +66,14 @@ apps/
 
 ### M5 Windows 系统集成（已完成）
 - `packages/shell-ext`：Rust COM DLL，`IThumbnailProvider` / `IPreviewHandler` / `IPropertyStore`
+- macOS：同一份 Rust 解析器导出 C ABI（`src/ffi.rs`），Swift `QLThumbnailProvider` 扩展负责 Finder 缩略图；
+  `scripts/build-quicklook.mjs` 不用 Xcode 工程即可构建 / 注册 / 自检（`QLThumbnailGenerator`）
 - `IInitializeWithStream` + `IInitializeWithFile`；封面块快速路径、页 0 回落、加密回落默认图标
 - HKCU 每用户注册（NSIS 安装/卸载钩子）+ 应用内启用/停用/自检
 - 交叉编译 x64 / arm64（rustup + llvm-mingw），解析器测试读取 TS 核心库产物
 
 ### 后续（不在本轮）
-- iPadOS（`cap add ios`）、macOS Quick Look 扩展
+- iPadOS（`cap add ios`）、macOS Quick Look **预览**扩展（空格预览封面 + 前 N 页）与 Spotlight 元数据导入器
+- macOS 分发：Developer ID 签名 + 公证（否则系统不加载扩展）
 - 加密（AEAD）、Trailer（SHA-256）、ThumbnailCache 块、SAF DocumentsProvider、多版本历史环
 - Android：书签分组 / 阅读统计 / 目录（MCOMIC v2）/ 双栏横屏时的左右手翻页区可调

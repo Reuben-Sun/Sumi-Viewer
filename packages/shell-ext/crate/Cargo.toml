@@ -8,7 +8,7 @@ publish = false
 [lib]
 name = "mcomic_shell"
 path = "../src/lib.rs"
-crate-type = ["cdylib", "rlib"]
+crate-type = ["cdylib", "staticlib", "rlib"]
 
 [[test]]
 name = "parser"
@@ -39,6 +39,12 @@ features = ["png", "jpeg", "webp"]
 
 [dev-dependencies]
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+
+# 静态库（macOS Quick Look 扩展）要保留导出符号：fat LTO 会把没有内部引用的
+# #[no_mangle] 函数整段剔掉，所以给静态库单独一个 profile，Windows DLL 仍走 release。
+[profile.quicklook]
+inherits = "release"
+lto = false
 
 [profile.release]
 opt-level = 3

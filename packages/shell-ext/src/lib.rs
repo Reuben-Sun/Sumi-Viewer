@@ -5,6 +5,7 @@
 //! 约束（设计文档 §7.1/§7.2）：无全局可变状态、不联网、不做长任务、可被系统随时杀死。
 
 pub mod decode;
+pub mod ffi;
 pub mod format;
 
 #[cfg(windows)]
@@ -205,6 +206,13 @@ impl Doc {
 
     pub fn page_count(&self) -> u32 {
         self.header.page_count
+    }
+
+    /// 第 i 页（0 基）的原始图像字节（FFI / macOS 预览扩展用）
+    pub fn page_bytes(&mut self, i: usize) -> Option<Vec<u8>> {
+        let e = *self.table(i + 1).get(i)?;
+        self.read_block(e.data_off, e.stored_len, BlockType::Page)
+            .map(|b| b.raw)
     }
 
     /// 缩略图路径：只读头部 + 封面块 → 回落页 0（§3.7 / §6.2）
