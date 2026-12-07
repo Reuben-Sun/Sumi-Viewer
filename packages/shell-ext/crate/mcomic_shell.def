@@ -1,0 +1,5 @@
+LIBRARY mcomic_shell
+EXPORTS
+    DllMain@12
+    DllGetClassObject@12
+    DllCanUnloadNow@0

@@ -56,7 +56,12 @@ apps/
 - 阅读器：沉浸式全屏、横屏双页、RTL、手势
 - intent-filter：`.mcomic / application/pdf / .cbz`、`image/x-mcomic`
 
+### M5 Windows 系统集成（已完成）
+- `packages/shell-ext`：Rust COM DLL，`IThumbnailProvider` / `IPreviewHandler` / `IPropertyStore`
+- `IInitializeWithStream` + `IInitializeWithFile`；封面块快速路径、页 0 回落、加密回落默认图标
+- HKCU 每用户注册（NSIS 安装/卸载钩子）+ 应用内启用/停用/自检
+- 交叉编译 x64 / arm64（rustup + llvm-mingw），解析器测试读取 TS 核心库产物
+
 ### 后续（不在本轮）
-- Windows Shell 扩展（IThumbnailProvider / IPreviewHandler，Rust/C++ COM DLL）
 - iPadOS（`cap add ios`）、macOS Quick Look 扩展
 - 加密（AEAD）、Trailer（SHA-256）、ThumbnailCache 块、SAF DocumentsProvider、多版本历史环

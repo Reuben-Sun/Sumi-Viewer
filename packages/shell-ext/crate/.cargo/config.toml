@@ -1,0 +1,10 @@
+# 交叉编译到 Windows（在 macOS / Linux 上使用 llvm-mingw）
+[target.x86_64-pc-windows-gnullvm]
+linker = "/Users/jyxc-dz-0200081/.local/llvm-mingw/bin/x86_64-w64-mingw32-clang"
+ar = "/Users/jyxc-dz-0200081/.local/llvm-mingw/bin/llvm-ar"
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.aarch64-pc-windows-gnullvm]
+linker = "/Users/jyxc-dz-0200081/.local/llvm-mingw/bin/aarch64-w64-mingw32-clang"
+ar = "/Users/jyxc-dz-0200081/.local/llvm-mingw/bin/llvm-ar"
+rustflags = ["-C", "target-feature=+crt-static"]

@@ -1,0 +1,51 @@
+[package]
+name = "mcomic_shell"
+version = "0.1.0"
+edition = "2021"
+description = "MCOMIC Windows Shell 扩展：缩略图 / 预览 / 属性（Rust + COM）"
+publish = false
+
+[lib]
+name = "mcomic_shell"
+path = "../src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[[test]]
+name = "parser"
+path = "../tests/parser.rs"
+
+[dependencies]
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
+ruzstd = "0.8"
+[target.'cfg(windows)'.dependencies]
+windows-core = "0.62"
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_Variant",
+  "Win32_System_Ole",
+  "Win32_System_Variant",
+  "Win32_UI_Shell",
+  "Win32_UI_Shell_PropertiesSystem",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(windows)'.dependencies.image]
+version = "0.25"
+default-features = false
+features = ["png", "jpeg", "webp"]
+
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.dev]
+panic = "abort"

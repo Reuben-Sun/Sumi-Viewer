@@ -11,6 +11,11 @@ files:
   - package.json
   - '!**/*.map'
 asar: true
+# Windows Shell 扩展 DLL 不能放进 asar（Explorer 直接从磁盘加载）
+extraResources:
+  - from: shell-ext
+    to: shell-ext
+    filter: ['*.dll']
 electronVersion: 45.6.1
 npmRebuild: false
 nodeGypRebuild: false
@@ -47,6 +52,8 @@ nsis:
   artifactName: SumiViewer-Setup-${version}-${arch}.${ext}
   installerLanguages: [zh_CN, en_US]
   language: '2052'
+  # 注册缩略图/预览/属性处理器（HKCU 每用户，无需管理员），卸载时清理
+  include: build/installer.nsh
 mac:
   icon: build/icon.png
   category: public.app-category.graphics-design

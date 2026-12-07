@@ -14,6 +14,7 @@
 packages/core     @sumi/core    MCOMIC v1 读写（纯 TS，三端共用）：双头部槽、XXH3 校验、Fast Save、Compact、撤销、CBZ 读写、自然排序
 packages/reader   @sumi/reader  共享阅读器 React 组件：单页 / 双页 / 条漫、RTL、缩放、手势、预取 LRU；MCOMIC / PDF(pdf.js) / CBZ 数据源
 packages/cli      @sumi/cli     mcomic 命令行（info / verify / pack / unpack / compact / edit）
+packages/shell-ext   Rust COM DLL：Windows 缩略图 / 预览窗格 / 属性处理器
 apps/desktop      Electron 桌面端（Windows 为主，macOS 可构建）
 apps/mobile       Capacitor 移动端（Android；iOS 预留）
 ```
@@ -41,8 +42,30 @@ npm run dev:mobile       # 浏览器中调试移动端 UI（Web 回落文件访�
 npm run dist:win         # → apps/desktop/release/SumiViewer-Setup-<ver>-<arch>.exe
 ```
 
-NSIS 安装器需在 Windows（或带 Rosetta/wine 的环境）上构建；CI 见 `.github/workflows/build.yml`。
-安装器会注册 `.mcomic`（ProgID `MComic.Document`）、`.cbz`、`.pdf` 文件关联。生产环境请配置 EV 代码签名（`CSC_LINK` / `CSC_KEY_PASSWORD`）。
+安装器会注册 `.mcomic`（ProgID `MComic.Document`）、`.cbz`、`.pdf` 文件关联，以及 Windows 系统集成（见下节）。
+生产环境请配置 EV 代码签名（`CSC_LINK` / `CSC_KEY_PASSWORD`）。在 macOS 上交叉构建安装器需先 `softwareupdate --install-rosetta`（makensis 为 x86 工具）。
+
+### Windows 系统集成（缩略图 / 预览窗格 / 属性）
+
+`packages/shell-ext` 是一个 Rust 编写的进程内 COM DLL，注册三个 COM 类：
+
+| 接口 | 作用 | 注册点 |
+|---|---|---|
+| `IThumbnailProvider` | 资源管理器大图标/超大图标视图显示封面 | `ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}` |
+| `IPreviewHandler` | 预览窗格显示封面 + 前 3 页 + 页数 | `ShellEx\{8895B1C6-B41F-4C1C-A562-0D564250836F}` |
+| `IPropertyStore` | “详细信息”与搜索可读标题/作者/标签/页数 | `ShellEx\{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}` |
+
+实现要点：同时支持 `IInitializeWithStream`（网盘占位文件）与 `IInitializeWithFile`；缩略图只读头部 + 封面块，封面损坏回落页 0，再失败返回 `E_FAIL` 让 Explorer 用默认图标；加密文件直接回落默认图标；无全局可变业务状态，可被 `dllhost.exe` 多线程并发调用。
+
+构建与验证：
+
+```bash
+rustup target add x86_64-pc-windows-gnullvm aarch64-pc-windows-gnullvm
+node scripts/build-shell-ext.mjs --both   # → apps/desktop/shell-ext/*.dll
+cd packages/shell-ext/crate && cargo test  # 解析器测试（读取 TS 核心库生成的真实文件）
+```
+
+安装后用「设置 → Windows 系统集成」可启用/停用与自检；安装器默认已按当前用户注册（HKCU，无需管理员）。
 
 ### Android
 
@@ -69,7 +92,6 @@ cd apps/mobile && npx cap open android   # 用 Android Studio 打开
 
 ## 后续
 
-- Windows Shell 扩展（`IThumbnailProvider` / `IPreviewHandler`，需原生 COM DLL）
-- iPadOS 文件插件 + Quick Look 扩展
+- iPadOS 文件插件 + Quick Look 扩展（macOS 侧同构实现，复用本仓库解析逻辑）
 - 口令加密（AEAD）、Trailer（SHA-256）、ThumbnailCache 块
 - Android `DocumentsProvider`

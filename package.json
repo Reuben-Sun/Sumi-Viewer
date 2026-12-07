@@ -16,7 +16,8 @@
     "build:desktop": "npm run build -w @sumi/desktop",
     "dist:win": "npm run dist:win -w @sumi/desktop",
     "dev:mobile": "npm run dev -w @sumi/mobile",
-    "build:android": "npm run android:build -w @sumi/mobile"
+    "build:android": "npm run android:build -w @sumi/mobile",
+    "build:shell-ext": "node scripts/build-shell-ext.mjs --both"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

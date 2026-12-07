@@ -63,6 +63,12 @@ const api = {
     confirmClose: () => ipcRenderer.send('app:close-confirmed'),
     setTitle: (t: string) => inv('win:title', t),
   },
+  shellExt: {
+    status: () => inv('shellext:status') as Promise<{ platform: string; dll: string | null; registered: boolean }>,
+    register: () => inv('shellext:register') as Promise<{ ok: boolean; message: string }>,
+    unregister: () => inv('shellext:unregister') as Promise<void>,
+    selftest: () => inv('shellext:selftest') as Promise<{ ok: boolean; message: string }>,
+  },
   /** 拖拽进来的 File → 本地路径 */
   pathForFile: (f: File) => webUtils.getPathForFile(f),
 };

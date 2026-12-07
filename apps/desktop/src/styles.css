@@ -1027,3 +1027,40 @@ table.kv {
 .panel-body {
   overflow-x: hidden;
 }
+
+/* ───── 设置面板 / Shell 扩展 ───── */
+.panel-box {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  background: rgba(255, 255, 255, 0.02);
+}
+.panel-box .dialog-section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pill {
+  font-size: 11px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--bg3);
+  color: var(--dim);
+  border: 1px solid var(--line);
+}
+.pill.ok {
+  background: rgba(63, 182, 122, 0.18);
+  color: #7fe0ad;
+  border-color: rgba(63, 182, 122, 0.4);
+}
+.ok-text {
+  color: #7fe0ad;
+}
+.kv.compact th {
+  width: 88px;
+}
+.dialog {
+  max-height: 86vh;
+  overflow-y: auto;
+}

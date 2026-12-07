@@ -4,6 +4,14 @@ import { existsSync, statSync } from 'node:fs';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as zlib from 'node:zlib';
+import {
+  isShellExtRegistered,
+  refreshExplorer,
+  registerShellExt,
+  selfTestDll,
+  shellExtDllPath,
+  unregisterShellExt,
+} from './shellext';
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 const BOOK_EXTS = new Set(['.mcomic', '.pdf', '.cbz', '.zip', '.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif', '.bmp']);
@@ -260,6 +268,23 @@ function registerIpc() {
     await writeFile(thumbPath(key), data);
   });
   ipcMain.handle('thumb:remove', async (_e, key: string) => rm(thumbPath(key), { force: true }));
+
+  // Windows Shell 扩展（缩略图 / 预览窗格 / 属性）
+  ipcMain.handle('shellext:status', async () => ({
+    platform: process.platform,
+    dll: shellExtDllPath(),
+    registered: process.platform === 'win32' ? await isShellExtRegistered() : false,
+  }));
+  ipcMain.handle('shellext:register', async () => {
+    const r = await registerShellExt();
+    if (r.ok) void refreshExplorer(true);
+    return r;
+  });
+  ipcMain.handle('shellext:unregister', async () => {
+    await unregisterShellExt();
+    void refreshExplorer(true);
+  });
+  ipcMain.handle('shellext:selftest', () => selfTestDll());
 
   ipcMain.handle('app:initial-files', () => pendingFiles.splice(0));
   ipcMain.handle('app:info', () => ({ version: app.getVersion(), platform: process.platform, userData }));

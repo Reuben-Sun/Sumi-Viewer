@@ -20,3 +20,9 @@ apps/*/public/pdfjs/
 packages/shell-ext/crate/target/
 packages/shell-ext/dist/
 **/*.rs.bk
+
+# Rust 测试夹具/packages 临时目录
+packages/.tmp/
+
+# 交叉编译产物（由 npm run build:shell-ext 生成）
+apps/desktop/shell-ext/

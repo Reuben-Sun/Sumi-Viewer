@@ -7,6 +7,7 @@ import { DEFAULT_ENCODE, type EncodeOptions } from '../lib/encode';
 import { basename, fmtBytes, fmtDate } from '../lib/util';
 import { Ico } from '../ui/icons';
 import { Menu, useMenu } from '../ui/Menu';
+import { ShellExtPanel } from './ShellExtPanel';
 
 type Filter =
   | { k: 'all' }
@@ -684,6 +685,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
     <div className="modal-backdrop" onClick={onClose}>
       <div className="dialog" onClick={(e) => e.stopPropagation()}>
         <div className="dialog-title">设置</div>
+        <ShellExtPanel />
         <div className="dialog-section">导入 / 新建默认编码</div>
         <EncodeSettings value={data.encode} onChange={(encode) => library.update((d) => ({ ...d, encode }))} />
         <div className="row end">
