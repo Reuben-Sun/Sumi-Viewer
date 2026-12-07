@@ -22,10 +22,10 @@ export function ShellExtPanel() {
   if (!status) return null;
   if (status.platform !== 'win32')
     return (
-      <div className="dialog-section">
-        Windows 系统集成（缩略图 / 预览）
-        <p className="dim small">仅在 Windows 上可用。macOS 的 Quick Look 扩展尚未实现。</p>
-      </div>
+      <>
+        <div className="dialog-section">Windows 系统集成</div>
+        <p className="dim small">仅在 Windows 上可用（缩略图 / 预览窗格）。macOS 的 Quick Look 扩展尚未实现。</p>
+      </>
     );
 
   const run = async (fn: () => Promise<unknown>) => {

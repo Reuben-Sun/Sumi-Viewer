@@ -26,3 +26,4 @@ packages/.tmp/
 
 # 交叉编译产物（由 npm run build:shell-ext 生成）
 apps/desktop/shell-ext/
+apps/desktop/release/

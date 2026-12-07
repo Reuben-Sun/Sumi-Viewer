@@ -3,7 +3,7 @@ import { naturalCompare } from '@sumi/core';
 import { useApp } from '../context';
 import { library, thumbUrl, useLibrary, type LibraryItem, type SortKey } from '../lib/library';
 import { sumi } from '../lib/sumi';
-import { DEFAULT_ENCODE, type EncodeOptions } from '../lib/encode';
+import { DEFAULT_ENCODE, QUALITY_PRESETS, presetOf, type EncodeOptions, type QualityPreset } from '../lib/encode';
 import { basename, fmtBytes, fmtDate } from '../lib/util';
 import { Ico } from '../ui/icons';
 import { Menu, useMenu } from '../ui/Menu';
@@ -628,28 +628,82 @@ function MultiInspector({ items, onRemove }: { items: LibraryItem[]; onRemove: (
 
 export function EncodeSettings({ value, onChange }: { value: EncodeOptions; onChange: (v: EncodeOptions) => void }) {
   const set = (p: Partial<EncodeOptions>) => onChange({ ...value, ...p });
+  const [advanced, setAdvanced] = useState(false);
+  const preset = presetOf(value);
+  const showQuality = value.codec !== 'original';
+  const isLossless = value.quality >= 100;
+
   return (
     <div className="form">
       <label>
         图像编码
         <select className="select" value={value.codec} onChange={(e) => set({ codec: e.target.value as EncodeOptions['codec'] })}>
           <option value="webp">WebP（推荐）</option>
-          <option value="jpeg">JPEG（兼容模式）</option>
+          <option value="jpeg">JPEG（兼容模式，旧设备）</option>
+          <option value="png">PNG（无损，体积大）</option>
           <option value="original">保留原图（不转码）</option>
         </select>
       </label>
-      {value.codec !== 'original' && (
-        <label>
-          质量 {value.quality}
-          <input type="range" min={40} max={100} value={value.quality} onChange={(e) => set({ quality: Number(e.target.value) })} />
-        </label>
+
+      {showQuality && (
+        <div>
+          <div className="field-head">
+            <span>质量</span>
+            <button className="link-btn" onClick={() => setAdvanced((a) => !a)}>
+              {advanced ? '收起' : '高级'}
+            </button>
+          </div>
+          <div className="preset-row">
+            {(Object.keys(QUALITY_PRESETS) as QualityPreset[]).map((k) => {
+              const p = QUALITY_PRESETS[k];
+              const active = preset === k || (k === 'lossless' && isLossless);
+              return (
+                <button
+                  key={k}
+                  className={`preset ${active ? 'active' : ''}`}
+                  title={p.hint}
+                  onClick={() => set({ quality: p.lossless ? 100 : p.quality })}
+                >
+                  {p.label}
+                  <em>{p.lossless ? '100' : p.quality}</em>
+                </button>
+              );
+            })}
+            {preset === 'custom' && (
+              <span className="preset custom" title="自定义数值">
+                自定义<em>{value.quality}</em>
+              </span>
+            )}
+          </div>
+          <p className="dim small">
+            {preset === 'custom' ? '自定义数值：' : `${QUALITY_PRESETS[preset].label}：`}
+            {preset === 'custom' ? `${value.quality}（1–99 为有损，100 为无损）` : QUALITY_PRESETS[preset].hint}
+          </p>
+          {advanced && (
+            <label className="slider-row">
+              <input
+                type="range"
+                min={1}
+                max={100}
+                value={value.quality}
+                onChange={(e) => set({ quality: Number(e.target.value) })}
+              />
+              <span className="mono">{value.quality >= 100 ? '无损' : value.quality}</span>
+            </label>
+          )}
+        </div>
       )}
-      {value.codec === 'webp' && (
+
+      {value.codec === 'webp' && !isLossless && (
         <label className="check">
           <input type="checkbox" checked={value.grayLossless} onChange={(e) => set({ grayLossless: e.target.checked })} />
-          黑白页尝试无损（择小保存）
+          黑白页自动尝试无损（与有损结果择小保存）
         </label>
       )}
+      {value.codec === 'original' && (
+        <p className="dim small">不转码，直接存原图字节。仅支持 WebP / PNG / JPEG / AVIF / JXL 源；GIF、BMP 会被转码。</p>
+      )}
+
       <label>
         最长边上限
         <select className="select" value={value.maxEdge} onChange={(e) => set({ maxEdge: Number(e.target.value) })}>
@@ -670,7 +724,7 @@ export function EncodeSettings({ value, onChange }: { value: EncodeOptions; onCh
           <option value={300}>300 DPI</option>
         </select>
       </label>
-      <p className="dim small">已是目标格式的图片不会二次转码；转码后反而更大时保留原图。</p>
+      <p className="dim small">已是目标格式的图片不会二次转码；转码后反而更大时保留原图。设置只影响之后导入/插入/替换的页面。</p>
     </div>
   );
 }

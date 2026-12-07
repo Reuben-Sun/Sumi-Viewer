@@ -5,7 +5,10 @@ export interface EncodeJob {
   mime?: string;
   bitmap?: ImageBitmap;
   codec: 'webp' | 'jpeg' | 'png';
-  quality: number; // 0-100
+  /** 0-100；100 = 无损（WebP lossless / PNG） */
+  quality: number;
+  /** 强制无损（忽略 quality） */
+  lossless?: boolean;
   grayLossless: boolean;
   maxEdge: number; // 0 = 不限
 }
@@ -66,9 +69,13 @@ self.onmessage = async (e: MessageEvent<EncodeJob>) => {
       pc.drawImage(canvas, 0, 0, sw, sh);
       gray = isGray(pc.getImageData(0, 0, sw, sh).data);
     }
-    let blob = await canvas.convertToBlob({ type, quality: j.quality / 100 });
-    let lossless = false;
-    if (gray) {
+    // 100 视为无损：WebP 用 quality=1 即 lossless 编码；PNG 本身无损
+    const wantLossless = j.lossless || j.quality >= 100 || j.codec === 'png';
+    let blob = await canvas.convertToBlob(
+      wantLossless ? { type: j.codec === 'png' ? 'image/png' : 'image/webp', quality: 1 } : { type, quality: j.quality / 100 },
+    );
+    let lossless = wantLossless;
+    if (gray && !wantLossless) {
       // 线稿/黑白页：无损往往更小且无边缘糊化 → 两者择小
       const ll = await canvas.convertToBlob({ type: 'image/webp', quality: 1 });
       if (ll.size <= blob.size * 1.05) {

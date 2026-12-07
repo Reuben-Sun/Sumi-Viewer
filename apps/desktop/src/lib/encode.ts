@@ -5,6 +5,7 @@ export type TargetCodec = 'original' | 'webp' | 'jpeg';
 
 export interface EncodeOptions {
   codec: TargetCodec;
+  /** 0-100；100 = 无损 */
   quality: number;
   grayLossless: boolean;
   /** 最长边上限，0 = 不缩放 */
@@ -13,7 +14,48 @@ export interface EncodeOptions {
   pdfDpi: number;
 }
 
-export const DEFAULT_ENCODE: EncodeOptions = { codec: 'webp', quality: 82, grayLossless: true, maxEdge: 0, pdfDpi: 170 };
+/**
+ * 图像编码档位。
+ *
+ * 实测（Chromium 编码）：
+ * - 单张 1200×1700 彩页（原 JPEG 113 KB）：
+ *   q82 27 KB · q88 33 KB · q92 39 KB · q95 48 KB · q98 54 KB · 无损 266 KB
+ * - 整本 13 页线稿/平涂样例：q82 339 KB · q92 392 KB · 无损 685 KB
+ *
+ * 结论：q92 相对 q82 只多 10–16% 体积，色彩与细线明显更干净；q95 起体积增长加快。
+ * 因此 WebP 默认 92（“很高”档）；黑白线稿在有损模式下仍与无损择小保存。
+ * 无损档会跳过“择小”逻辑，按用户要求原样无损输出。
+ */
+export type QualityPreset = 'lossless' | 'veryHigh' | 'high' | 'balanced' | 'small';
+
+export const QUALITY_PRESETS: Record<QualityPreset, { label: string; quality: number; lossless?: boolean; hint: string }> = {
+  lossless: {
+    label: '无损',
+    quality: 100,
+    lossless: true,
+    hint: '与原图逐像素一致。体积按内容而定：线稿约为 q92 的 1.7 倍，照片类可达 7 倍',
+  },
+  veryHigh: { label: '很高', quality: 92, hint: '默认。色彩与细线明显更干净，整本仅比“高”大约 10–15%' },
+  high: { label: '高', quality: 88, hint: '更省空间，细线略有损失' },
+  balanced: { label: '均衡', quality: 82, hint: '体积优先，适合手机阅读' },
+  small: { label: '小体积', quality: 68, hint: '明显压缩痕迹，仅用于传输' },
+};
+
+export function presetOf(o: EncodeOptions): QualityPreset | 'custom' {
+  for (const [k, v] of Object.entries(QUALITY_PRESETS)) {
+    const preset = k as QualityPreset;
+    if (v.lossless ? o.quality >= 100 : o.quality === v.quality) return preset;
+  }
+  return 'custom';
+}
+
+export const DEFAULT_ENCODE: EncodeOptions = {
+  codec: 'webp',
+  quality: QUALITY_PRESETS.veryHigh.quality,
+  grayLossless: true,
+  maxEdge: 0,
+  pdfDpi: 170,
+};
 
 const MIME_TO_CODEC: Record<string, ImageCodec> = {
   'image/webp': ImageCodec.WebP,

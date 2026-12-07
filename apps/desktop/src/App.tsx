@@ -150,7 +150,12 @@ export function App() {
         ed.clearHistory();
         editorRef.current = ed;
         setRoute({ view: 'editor', editor: ed, key: keyRef.current++ });
-        toast(`已导入 ${r.pages.length} 页${r.errors.length ? `，${r.errors.length} 个错误` : ''}`, r.errors.length ? 'error' : 'ok');
+        const enc = library.data.encode;
+        const q = enc.codec === 'original' ? '原图' : enc.quality >= 100 ? '无损' : `q${enc.quality}`;
+        toast(
+          `已导入 ${r.pages.length} 页（${enc.codec === 'original' ? '原图' : enc.codec.toUpperCase()} · ${q}）${r.errors.length ? `，${r.errors.length} 个错误` : ''}`,
+          r.errors.length ? 'error' : 'ok',
+        );
         if (r.errors.length) console.warn(r.errors);
       } catch (e) {
         toast(`导入失败：${(e as Error).message}`, 'error');
