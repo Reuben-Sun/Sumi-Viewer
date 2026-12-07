@@ -1,0 +1,337 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { initCore, naturalCompare } from '@sumi/core';
+import { configurePdf, openBook, Reader, type BookSource } from '@sumi/reader';
+import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
+import { App as CapApp } from '@capacitor/app';
+import { files, type BookRef } from './platform';
+import { mobileLibrary, thumbUrl, useMobileLibrary, type MobileItem, type SortKey } from './library';
+
+configurePdf({ workerSrc: pdfWorkerUrl, assetsBase: new URL('./pdfjs/', document.baseURI).toString() });
+
+function Cover({ item }: { item: MobileItem }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void thumbUrl(item.id).then((u) => alive && setUrl(u));
+    return () => {
+      alive = false;
+    };
+  }, [item.id, item.pageCount]);
+  return (
+    <div className="m-cover">
+      {url ? <img src={url} alt="" draggable={false} /> : <div className="m-cover-ph">{item.kind.toUpperCase()}</div>}
+      {item.kind !== 'mcomic' && <span className="m-kind">{item.kind.toUpperCase()}</span>}
+    </div>
+  );
+}
+
+function useToast() {
+  const [msg, setMsg] = useState<string | null>(null);
+  const t = useRef<number | null>(null);
+  const show = useCallback((m: string) => {
+    setMsg(m);
+    if (t.current) clearTimeout(t.current);
+    t.current = window.setTimeout(() => setMsg(null), 3000);
+  }, []);
+  return { msg, show };
+}
+
+interface Opened {
+  item: MobileItem;
+  source: BookSource;
+  initialPage: number;
+}
+
+export function App() {
+  const lib = useMobileLibrary();
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [query, setQuery] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [sheet, setSheet] = useState<MobileItem | null>(null);
+  const toast = useToast();
+  const openedRef = useRef<Opened | null>(null);
+  openedRef.current = opened;
+
+  const closeReader = useCallback(async () => {
+    const o = openedRef.current;
+    setOpened(null);
+    void files.setImmersive(false);
+    void files.keepScreenOn(false);
+    await o?.source.close().catch(() => undefined);
+  }, []);
+
+  const openItem = useCallback(
+    async (item: MobileItem) => {
+      if (opening) return;
+      setOpening(true);
+      try {
+        if (openedRef.current) await closeReader();
+        const reader = await files.open(item.ref);
+        const source = await openBook(reader, item.ref.name);
+        let initialPage = 0;
+        if (item.progress) {
+          const idx = source.pageIds.indexOf(item.progress.pageId);
+          initialPage = idx >= 0 ? idx : Math.min(item.progress.page, source.pageCount - 1);
+        }
+        mobileLibrary.patch(item.id, { lastOpenedAt: Date.now(), missing: false, error: undefined });
+        setOpened({ item, source, initialPage });
+        void files.keepScreenOn(true);
+      } catch (e) {
+        console.error('[sumi] open failed', e);
+        toast.show(`无法打开：${(e as Error).message}`);
+        mobileLibrary.patch(item.id, { error: String((e as Error).message) });
+      } finally {
+        setOpening(false);
+      }
+    },
+    [opening, closeReader, toast],
+  );
+
+  const openRef = useCallback(
+    async (ref: BookRef) => {
+      const it = mobileLibrary.byUri(ref.uri) ?? (await mobileLibrary.add(ref));
+      await openItem(it);
+    },
+    [openItem],
+  );
+
+  // 初始化
+  useEffect(() => {
+    let off: (() => void) | undefined;
+    (async () => {
+      await initCore();
+      await mobileLibrary.load();
+      const launch = await files.launchFile();
+      if (launch) await openRef(launch);
+      off = await files.onOpenFile((ref) => void openRef(ref));
+      void mobileLibrary.checkMissing();
+    })().catch((e) => toast.show(String(e)));
+    return () => off?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Android 返回键
+  useEffect(() => {
+    if (!files.native) return;
+    const h = CapApp.addListener('backButton', () => {
+      if (openedRef.current) void closeReader();
+      else if (sheet) setSheet(null);
+      else if (searching) {
+        setSearching(false);
+        setQuery('');
+      } else void CapApp.minimizeApp();
+    });
+    return () => {
+      void h.then((x) => x.remove());
+    };
+  }, [closeReader, sheet, searching]);
+
+  const pick = async () => {
+    try {
+      const refs = await files.pick();
+      if (!refs.length) return;
+      const items = await mobileLibrary.importPicked(refs);
+      if (items.length === 1 && !items[0].error) await openItem(items[0]);
+      else toast.show(`已添加 ${items.length} 本`);
+    } catch (e) {
+      toast.show(`导入失败：${(e as Error).message}`);
+    }
+  };
+
+  const items = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = lib.items.filter(
+      (i) => !q || i.title.toLowerCase().includes(q) || i.author.some((a) => a.toLowerCase().includes(q)) || (i.series ?? '').toLowerCase().includes(q),
+    );
+    switch (lib.sort) {
+      case 'title':
+        return list.sort((a, b) => naturalCompare(a.title, b.title));
+      case 'added':
+        return list.sort((a, b) => b.addedAt - a.addedAt);
+      default:
+        return list.sort((a, b) => (b.lastOpenedAt ?? b.addedAt) - (a.lastOpenedAt ?? a.addedAt));
+    }
+  }, [lib.items, lib.sort, query]);
+
+  const continueItem = useMemo(
+    () =>
+      lib.items
+        .filter((i) => i.lastOpenedAt && i.progress && i.progress.page < i.progress.pageCount - 1 && !i.missing)
+        .sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0))[0],
+    [lib.items],
+  );
+
+  const longPress = useRef<number | null>(null);
+  const pressStart = (it: MobileItem) => {
+    longPress.current = window.setTimeout(() => {
+      longPress.current = null;
+      navigator.vibrate?.(15);
+      setSheet(it);
+    }, 450);
+  };
+  const pressEnd = () => {
+    if (longPress.current) clearTimeout(longPress.current);
+  };
+
+  if (opened)
+    return (
+      <div className="m-reader">
+        <Reader
+          key={opened.item.id}
+          source={opened.source}
+          initialPage={opened.initialPage}
+          settings={lib.readerSettings}
+          onSettingsChange={(s) => mobileLibrary.saveSettings({ readerSettings: s })}
+          onProgress={(page, pageId, pageCount) => mobileLibrary.patch(opened.item.id, { progress: { page, pageId, pageCount }, lastOpenedAt: Date.now() })}
+          onClose={() => void closeReader()}
+          onUiVisibleChange={(v) => void files.setImmersive(!v)}
+          onToggleFullscreen={() => void files.setImmersive(true)}
+        />
+      </div>
+    );
+
+  return (
+    <div className="m-app">
+      <header className="m-header">
+        {searching ? (
+          <>
+            <input className="m-search" autoFocus placeholder="搜索标题、作者、系列" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <button
+              className="m-icon"
+              onClick={() => {
+                setSearching(false);
+                setQuery('');
+              }}
+            >
+              取消
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="m-brand">
+              <span className="m-mark">墨</span>书架
+            </div>
+            <button className="m-icon" aria-label="搜索" onClick={() => setSearching(true)}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-4-4" />
+              </svg>
+            </button>
+            <select className="m-sort" value={lib.sort} onChange={(e) => mobileLibrary.saveSettings({ sort: e.target.value as SortKey })}>
+              <option value="recent">最近</option>
+              <option value="added">添加</option>
+              <option value="title">标题</option>
+            </select>
+          </>
+        )}
+      </header>
+
+      <main className="m-main">
+        {continueItem && !query && (
+          <div className="m-continue" onClick={() => void openItem(continueItem)}>
+            <Cover item={continueItem} />
+            <div className="m-continue-info">
+              <div className="m-dim">继续阅读</div>
+              <div className="m-continue-title">{continueItem.title}</div>
+              <div className="m-bar">
+                <div style={{ width: `${((continueItem.progress!.page + 1) / continueItem.progress!.pageCount) * 100}%` }} />
+              </div>
+              <div className="m-dim">
+                {continueItem.progress!.page + 1} / {continueItem.progress!.pageCount}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {lib.loaded && items.length === 0 ? (
+          <div className="m-empty">
+            <div className="m-empty-mark">墨</div>
+            <p>{lib.items.length ? '没有匹配的漫画' : '书架是空的'}</p>
+            <p className="m-dim">支持 .mcomic · PDF · CBZ</p>
+            {!lib.items.length && (
+              <button className="m-btn" onClick={() => void pick()}>
+                导入文件
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="m-grid">
+            {items.map((it) => {
+              const pr = it.progress ? (it.progress.page + 1) / it.progress.pageCount : 0;
+              return (
+                <div
+                  key={it.id}
+                  className={`m-card ${it.missing || it.error ? 'dim' : ''}`}
+                  onClick={() => void openItem(it)}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setSheet(it);
+                  }}
+                  onTouchStart={() => pressStart(it)}
+                  onTouchEnd={pressEnd}
+                  onTouchMove={pressEnd}
+                >
+                  <Cover item={it} />
+                  {pr > 0 && (
+                    <div className="m-bar">
+                      <div style={{ width: `${pr * 100}%` }} />
+                    </div>
+                  )}
+                  <div className="m-title">{it.title}</div>
+                  <div className="m-sub">{it.error ? '无法读取' : it.missing ? '文件已失效' : `${it.pageCount} 页`}</div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </main>
+
+      <button className="m-fab" aria-label="导入" onClick={() => void pick()}>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </button>
+
+      {sheet && (
+        <div className="m-sheet-bg" onClick={() => setSheet(null)}>
+          <div className="m-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="m-sheet-head">
+              <Cover item={sheet} />
+              <div>
+                <div className="m-continue-title">{sheet.title}</div>
+                {sheet.author.length > 0 && <div className="m-dim">{sheet.author.join(', ')}</div>}
+                <div className="m-dim">
+                  {sheet.kind.toUpperCase()} · {sheet.pageCount} 页 · {sheet.direction === 'rtl' ? '右→左' : sheet.direction === 'ttb' ? '条漫' : '左→右'}
+                </div>
+                <div className="m-dim small">{sheet.ref.name}</div>
+              </div>
+            </div>
+            <button className="m-sheet-btn" onClick={() => (setSheet(null), void openItem(sheet))}>
+              阅读
+            </button>
+            {sheet.progress && (
+              <button className="m-sheet-btn" onClick={() => (mobileLibrary.patch(sheet.id, { progress: undefined }), setSheet(null))}>
+                清除阅读进度
+              </button>
+            )}
+            <button className="m-sheet-btn" onClick={() => (setSheet(null), void mobileLibrary.add(sheet.ref))}>
+              重新读取信息
+            </button>
+            <button className="m-sheet-btn danger" onClick={() => (setSheet(null), void mobileLibrary.remove(sheet.id))}>
+              从书架移除
+            </button>
+          </div>
+        </div>
+      )}
+
+      {(opening || lib.importing) && (
+        <div className="m-loading">
+          <div className="sumi-spinner" />
+          <span>{lib.importing ? `正在导入 ${lib.importing.done}/${lib.importing.total}` : '正在打开…'}</span>
+        </div>
+      )}
+      {toast.msg && <div className="m-toast">{toast.msg}</div>}
+    </div>
+  );
+}

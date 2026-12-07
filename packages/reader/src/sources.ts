@@ -1,0 +1,200 @@
+import {
+  Archive,
+  ZipReader,
+  initCore,
+  isImageFileName,
+  naturalCompare,
+  probeImage,
+  type RandomAccessReader,
+  type ReadingDirection,
+  type ZipEntry,
+} from '@sumi/core';
+import { openPdf, type PdfDoc } from './pdf';
+
+export type BookKind = 'mcomic' | 'pdf' | 'cbz';
+
+export interface PageSize {
+  width: number;
+  height: number;
+}
+
+export interface LoadedPage {
+  blob: Blob;
+  width: number;
+  height: number;
+}
+
+export interface LoadOptions {
+  /** 目标渲染宽度（像素，PDF 用于决定栅格化分辨率） */
+  targetWidth?: number;
+  signal?: AbortSignal;
+}
+
+export interface BookSource {
+  readonly kind: BookKind;
+  readonly title: string;
+  readonly pageCount: number;
+  readonly direction: ReadingDirection;
+  /** 跨端稳定页 ID（进度/书签以此为键） */
+  readonly pageIds: string[];
+  /** 已知尺寸（MCOMIC 目录冗余字段；PDF 打开时读取；CBZ 加载后补全） */
+  pageSize(i: number): PageSize | null;
+  loadPage(i: number, opts?: LoadOptions): Promise<LoadedPage>;
+  cover(): Promise<Blob | null>;
+  close(): Promise<void>;
+  /** 尺寸更新通知（CBZ 懒探测） */
+  onSizeChange?: (i: number) => void;
+}
+
+function toBlob(bytes: Uint8Array, mime: string): Blob {
+  return new Blob([bytes as BlobPart], { type: mime });
+}
+
+export class MComicSource implements BookSource {
+  readonly kind = 'mcomic';
+  readonly pageIds: string[];
+  constructor(
+    readonly archive: Archive,
+    private reader: RandomAccessReader,
+    private fallbackTitle: string,
+  ) {
+    this.pageIds = archive.pages.map((p) => p.pageId);
+  }
+  get title() {
+    return this.archive.meta.title || this.fallbackTitle;
+  }
+  get pageCount() {
+    return this.archive.pageCount;
+  }
+  get direction() {
+    return this.archive.meta.readingDirection;
+  }
+  pageSize(i: number) {
+    const p = this.archive.pages[i];
+    return p && p.width && p.height ? { width: p.width, height: p.height } : null;
+  }
+  async loadPage(i: number): Promise<LoadedPage> {
+    const b = await this.archive.pageBytes(i);
+    const s = this.pageSize(i) ?? probeImage(b.bytes);
+    return { blob: toBlob(b.bytes, b.mime), width: s.width, height: s.height };
+  }
+  async cover() {
+    const c = await this.archive.cover();
+    return c ? toBlob(c.bytes, c.mime) : null;
+  }
+  async close() {
+    await this.reader.close?.();
+  }
+}
+
+export class CbzSource implements BookSource {
+  readonly kind = 'cbz';
+  readonly direction: ReadingDirection = 'ltr';
+  readonly pageIds: string[];
+  private sizes: (PageSize | null)[];
+  onSizeChange?: (i: number) => void;
+  constructor(
+    private zip: ZipReader,
+    private entries: ZipEntry[],
+    private reader: RandomAccessReader,
+    readonly title: string,
+  ) {
+    this.pageIds = entries.map((e) => `zip:${e.name}`);
+    this.sizes = entries.map(() => null);
+  }
+  static async open(reader: RandomAccessReader, title: string) {
+    const zip = await ZipReader.open(reader);
+    const entries = zip.entries
+      .filter((e) => !e.isDir && isImageFileName(e.name) && !e.name.startsWith('__MACOSX') && !/(^|\/)\./.test(e.name))
+      .sort((a, b) => naturalCompare(a.name, b.name));
+    return new CbzSource(zip, entries, reader, title);
+  }
+  get pageCount() {
+    return this.entries.length;
+  }
+  pageSize(i: number) {
+    return this.sizes[i];
+  }
+  async loadPage(i: number): Promise<LoadedPage> {
+    const bytes = await this.zip.read(this.entries[i]);
+    const info = probeImage(bytes);
+    if (!this.sizes[i] && info.width) {
+      this.sizes[i] = { width: info.width, height: info.height };
+      this.onSizeChange?.(i);
+    }
+    return { blob: toBlob(bytes, info.mime), width: info.width, height: info.height };
+  }
+  async cover() {
+    if (!this.entries.length) return null;
+    return (await this.loadPage(0)).blob;
+  }
+  async close() {
+    await this.reader.close?.();
+  }
+}
+
+export class PdfSource implements BookSource {
+  readonly kind = 'pdf';
+  readonly direction: ReadingDirection = 'ltr';
+  readonly pageIds: string[];
+  constructor(
+    private doc: PdfDoc,
+    private reader: RandomAccessReader,
+    readonly title: string,
+  ) {
+    this.pageIds = doc.sizes.map((_, i) => `pdf:${i}`);
+  }
+  get pageCount() {
+    return this.doc.sizes.length;
+  }
+  pageSize(i: number) {
+    return this.doc.sizes[i] ?? null;
+  }
+  async loadPage(i: number, opts: LoadOptions = {}): Promise<LoadedPage> {
+    return this.doc.render(i, opts.targetWidth ?? 1600);
+  }
+  async cover() {
+    if (!this.pageCount) return null;
+    return (await this.doc.render(0, 512)).blob;
+  }
+  async close() {
+    await this.doc.destroy();
+    await this.reader.close?.();
+  }
+}
+
+export function detectKind(head: Uint8Array, name = ''): BookKind | null {
+  if (head[0] === 0x4d && head[1] === 0x43 && head[2] === 0x4f && head[3] === 0x4d && head[4] === 0x49 && head[5] === 0x43) return 'mcomic';
+  // %PDF 可能不在第 0 字节（前置垃圾），查找前 1KB
+  for (let i = 0; i < Math.min(head.length - 4, 1024); i++)
+    if (head[i] === 0x25 && head[i + 1] === 0x50 && head[i + 2] === 0x44 && head[i + 3] === 0x46) return 'pdf';
+  if (head[0] === 0x50 && head[1] === 0x4b) return 'cbz';
+  const ext = name.split('.').pop()?.toLowerCase();
+  if (ext === 'mcomic') return 'mcomic';
+  if (ext === 'pdf') return 'pdf';
+  if (ext === 'cbz' || ext === 'zip') return 'cbz';
+  return null;
+}
+
+export function stripExt(name: string) {
+  const base = name.split(/[\\/]/).pop() ?? name;
+  return base.replace(/\.(mcomic|pdf|cbz|zip)$/i, '');
+}
+
+/** 打开任意支持的书籍文件 */
+export async function openBook(reader: RandomAccessReader, name: string): Promise<BookSource> {
+  await initCore();
+  const head = await reader.read(0, 1024);
+  const kind = detectKind(head, name);
+  const title = stripExt(name);
+  switch (kind) {
+    case 'mcomic':
+      return new MComicSource(await Archive.open(reader), reader, title);
+    case 'pdf':
+      return new PdfSource(await openPdf(reader), reader, title);
+    case 'cbz':
+      return CbzSource.open(reader, title);
+    default:
+      throw new Error('不支持的文件格式');
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "@sumi/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": { "mcomic": "dist/mcomic.js" },
+  "scripts": {
+    "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/mcomic.js --banner:js='#!/usr/bin/env node'"
+  },
+  "dependencies": { "@sumi/core": "*" }
+}

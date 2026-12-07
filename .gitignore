@@ -1,0 +1,22 @@
+node_modules/
+dist/
+out/
+release/
+*.log
+.DS_Store
+temp/
+*.tsbuildinfo
+apps/mobile/android/app/build/
+apps/mobile/android/.gradle/
+apps/mobile/android/build/
+apps/mobile/android/local.properties
+apps/mobile/android/app/src/main/assets/public/
+.vite/
+public/pdfjs/
+apps/*/dist-electron/
+apps/*/public/pdfjs/
+
+# Rust（Shell 扩展）
+packages/shell-ext/crate/target/
+packages/shell-ext/dist/
+**/*.rs.bk

@@ -1,0 +1,37 @@
+{
+  "name": "sumi-viewer",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Sumi Viewer — 漫画 / PDF 阅读器与 MCOMIC 编辑器",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "cli": "node packages/cli/dist/mcomic.js",
+    "build:cli": "npm run build -w @sumi/cli",
+    "dev:desktop": "npm run dev -w @sumi/desktop",
+    "build:desktop": "npm run build -w @sumi/desktop",
+    "dist:win": "npm run dist:win -w @sumi/desktop",
+    "dev:mobile": "npm run dev -w @sumi/mobile",
+    "build:android": "npm run android:build -w @sumi/mobile"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.65.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "electron@45.6.1": true,
+    "fsevents@2.3.3": true
+  }
+}

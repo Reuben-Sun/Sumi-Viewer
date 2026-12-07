@@ -1,0 +1,61 @@
+appId: com.sumi.viewer
+productName: Sumi Viewer
+copyright: Copyright © 2026 Sumi
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**
+  - dist-electron/**
+  - build/icon.png
+  - package.json
+  - '!**/*.map'
+asar: true
+electronVersion: 45.6.1
+npmRebuild: false
+nodeGypRebuild: false
+# 文件关联（ProgID / DefaultIcon / shell\open\command 由 NSIS 自动注册）
+fileAssociations:
+  - ext: mcomic
+    name: MComic.Document
+    description: MCOMIC 漫画
+    mimeType: application/x-mcomic
+    icon: mcomic
+    role: Editor
+  - ext: cbz
+    name: Sumi.CBZ
+    description: CBZ 漫画
+    role: Viewer
+  - ext: pdf
+    name: Sumi.PDF
+    description: PDF 文档
+    role: Viewer
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch: [x64, arm64]
+  # 生产环境请配置 EV 代码签名（设计文档 §7.2）
+  # certificateSubjectName: "Your Company"
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Sumi Viewer
+  artifactName: SumiViewer-Setup-${version}-${arch}.${ext}
+  installerLanguages: [zh_CN, en_US]
+  language: '2052'
+mac:
+  icon: build/icon.png
+  category: public.app-category.graphics-design
+  target: [dmg]
+  extendInfo:
+    UTExportedTypeDeclarations:
+      - UTTypeIdentifier: com.sumi.mcomic
+        UTTypeDescription: MCOMIC 漫画
+        UTTypeConformsTo: [public.data]
+        UTTypeTagSpecification:
+          public.filename-extension: [mcomic]
+          public.mime-type: [application/x-mcomic]

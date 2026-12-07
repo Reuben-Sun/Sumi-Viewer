@@ -1,0 +1,179 @@
+import { Capacitor, registerPlugin, SystemBars, type PluginListenerHandle } from '@capacitor/core';
+import { BlobReader, type RandomAccessReader } from '@sumi/core';
+import { idbGet, idbPut, idbDelete } from './db';
+
+/** 书籍文件引用：Android 为 content:// URI（已持久授权）或应用私有文件路径；Web 为 IndexedDB 中的 File */
+export interface BookRef {
+  uri: string;
+  name: string;
+  size: number;
+}
+
+export interface MobileFiles {
+  readonly native: boolean;
+  pick(): Promise<BookRef[]>;
+  open(ref: BookRef): Promise<RandomAccessReader>;
+  release(ref: BookRef): Promise<void>;
+  exists(ref: BookRef): Promise<boolean>;
+  onOpenFile(cb: (ref: BookRef) => void): Promise<() => void>;
+  launchFile(): Promise<BookRef | null>;
+  setImmersive(on: boolean): Promise<void>;
+  keepScreenOn(on: boolean): Promise<void>;
+}
+
+// ───────────────────────── Android 原生插件 ─────────────────────────
+interface SumiFilesPlugin {
+  pick(): Promise<{ files: BookRef[] }>;
+  open(o: { uri: string }): Promise<{ handle: number; size: number }>;
+  read(o: { handle: number; offset: number; length: number }): Promise<{ data: string }>;
+  close(o: { handle: number }): Promise<void>;
+  release(o: { uri: string }): Promise<void>;
+  exists(o: { uri: string }): Promise<{ exists: boolean }>;
+  getLaunchFile(): Promise<{ file?: BookRef }>;
+  keepScreenOn(o: { on: boolean }): Promise<void>;
+  addListener(ev: 'openFile', cb: (f: BookRef) => void): Promise<PluginListenerHandle>;
+}
+
+const SumiFiles = registerPlugin<SumiFilesPlugin>('SumiFiles');
+
+function b64ToBytes(b64: string): Uint8Array {
+  const U = Uint8Array as unknown as { fromBase64?: (s: string) => Uint8Array };
+  if (U.fromBase64) return U.fromBase64(b64);
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/**
+ * 原生随机读：优先走 WebView 拦截路由 /_sumi/read（二进制，零 base64），
+ * 失败回落到插件 read（base64）。
+ */
+class NativeReader implements RandomAccessReader {
+  private fastOk = true;
+  constructor(
+    private handle: number,
+    private len: number,
+  ) {}
+  async size() {
+    return this.len;
+  }
+  async read(off: number, len: number): Promise<Uint8Array> {
+    if (off >= this.len || len <= 0) return new Uint8Array(0);
+    len = Math.min(len, this.len - off);
+    if (this.fastOk) {
+      try {
+        const r = await fetch(`/_sumi/read?h=${this.handle}&o=${off}&l=${len}`, { cache: 'no-store' });
+        if (r.ok) return new Uint8Array(await r.arrayBuffer());
+        this.fastOk = false;
+        console.warn(`[sumi] fast read HTTP ${r.status}, falling back to plugin read`);
+      } catch (e) {
+        this.fastOk = false;
+        console.warn('[sumi] fast read unavailable, falling back to plugin read', e);
+      }
+    }
+    // 插件 read 单次上限 8MB，分块
+    const out = new Uint8Array(len);
+    let done = 0;
+    while (done < len) {
+      const n = Math.min(8 * 1024 * 1024, len - done);
+      const { data } = await SumiFiles.read({ handle: this.handle, offset: off + done, length: n });
+      const b = b64ToBytes(data);
+      out.set(b, done);
+      done += b.length;
+      if (b.length === 0) break;
+    }
+    return done === len ? out : out.subarray(0, done);
+  }
+  async close() {
+    await SumiFiles.close({ handle: this.handle });
+  }
+}
+
+const androidFiles: MobileFiles = {
+  native: true,
+  async pick() {
+    return (await SumiFiles.pick()).files;
+  },
+  async open(ref) {
+    const { handle, size } = await SumiFiles.open({ uri: ref.uri });
+    return new NativeReader(handle, size);
+  },
+  async release(ref) {
+    await SumiFiles.release({ uri: ref.uri });
+  },
+  async exists(ref) {
+    return (await SumiFiles.exists({ uri: ref.uri })).exists;
+  },
+  async onOpenFile(cb) {
+    const h = await SumiFiles.addListener('openFile', cb);
+    return () => void h.remove();
+  },
+  async launchFile() {
+    return (await SumiFiles.getLaunchFile()).file ?? null;
+  },
+  async setImmersive(on) {
+    try {
+      if (on) await SystemBars.hide();
+      else await SystemBars.show();
+    } catch {
+      /* ignore */
+    }
+  },
+  async keepScreenOn(on) {
+    await SumiFiles.keepScreenOn({ on }).catch(() => undefined);
+  },
+};
+
+// ───────────────────────── 浏览器回落（开发 / 调试） ─────────────────────────
+const webFiles: MobileFiles = {
+  native: false,
+  pick() {
+    return new Promise((resolve) => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.multiple = true;
+      input.accept = '.mcomic,.pdf,.cbz,.zip,application/pdf';
+      input.onchange = async () => {
+        const out: BookRef[] = [];
+        for (const f of Array.from(input.files ?? [])) {
+          const uri = `idb:${crypto.randomUUID()}`;
+          await idbPut('files', uri, f);
+          out.push({ uri, name: f.name, size: f.size });
+        }
+        resolve(out);
+      };
+      input.oncancel = () => resolve([]);
+      input.click();
+    });
+  },
+  async open(ref) {
+    const f = await idbGet<File>('files', ref.uri);
+    if (!f) throw new Error('文件已不存在');
+    return new BlobReader(f);
+  },
+  async release(ref) {
+    await idbDelete('files', ref.uri);
+  },
+  async exists(ref) {
+    return !!(await idbGet('files', ref.uri));
+  },
+  async onOpenFile() {
+    return () => undefined;
+  },
+  async launchFile() {
+    return null;
+  },
+  async setImmersive(on) {
+    try {
+      if (on && !document.fullscreenElement) await document.documentElement.requestFullscreen();
+      else if (!on && document.fullscreenElement) await document.exitFullscreen();
+    } catch {
+      /* ignore */
+    }
+  },
+  async keepScreenOn() {},
+};
+
+export const files: MobileFiles = Capacitor.getPlatform() === 'android' ? androidFiles : webFiles;
+export const platform = Capacitor.getPlatform();

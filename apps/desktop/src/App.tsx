@@ -1,0 +1,255 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Editor, initCore } from '@sumi/core';
+import { configurePdf } from '@sumi/reader';
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { AppCtx, type AppActions } from './context';
+import { library } from './lib/library';
+import { installIpcZstd, ipcFS, statPath, sumi } from './lib/sumi';
+import { importPaths, type ImportProgress } from './lib/importer';
+import { makeCover } from './lib/encode';
+import { bookKindOfPath, stem } from './lib/util';
+import { LibraryView } from './views/LibraryView';
+import { ReaderView } from './views/ReaderView';
+import { EditorView } from './views/EditorView';
+
+type Route = { view: 'library' } | { view: 'reader'; path: string; key: number } | { view: 'editor'; editor: Editor; key: number };
+
+configurePdf({ workerSrc: pdfWorkerUrl, assetsBase: new URL('./pdfjs/', document.baseURI).toString() });
+
+interface Toast {
+  id: number;
+  msg: string;
+  kind: 'info' | 'error' | 'ok';
+}
+
+export function App() {
+  const [ready, setReady] = useState(false);
+  const [route, setRoute] = useState<Route>({ view: 'library' });
+  const [progress, setProgress] = useState<{ label: string; p: ImportProgress | null } | null>(null);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const editorRef = useRef<Editor | null>(null);
+  const keyRef = useRef(1);
+
+  const toast = useCallback((msg: string, kind: Toast['kind'] = 'info') => {
+    const id = Date.now() + Math.random();
+    setToasts((t) => [...t.slice(-3), { id, msg, kind }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === 'error' ? 7000 : 3500);
+  }, []);
+
+  const busy = useCallback(async <T,>(label: string, fn: (p: (p: ImportProgress) => void) => Promise<T>) => {
+    setProgress({ label, p: null });
+    try {
+      return await fn((p) => setProgress({ label, p }));
+    } finally {
+      setProgress(null);
+    }
+  }, []);
+
+  const confirm = useCallback(
+    (message: string, detail?: string, buttons = ['确定', '取消']) =>
+      sumi.dialog.message({ type: 'question', message, detail, buttons, defaultId: 0, cancelId: buttons.length - 1, noLink: true }),
+    [],
+  );
+
+  /** 离开编辑器前确认未保存内容；返回 false 表示取消 */
+  const leaveEditor = useCallback(async (): Promise<boolean> => {
+    const ed = editorRef.current;
+    if (!ed || !ed.dirty) return true;
+    const r = await confirm('有未保存的修改', `“${ed.meta.title || '未命名'}”的修改尚未保存。`, ['保存', '不保存', '取消']);
+    if (r === 2) return false;
+    if (r === 0) {
+      try {
+        if (ed.path) await ed.saveFast();
+        else {
+          const p = await sumi.dialog.save({ defaultPath: `${ed.meta.title || '未命名'}.mcomic`, filters: [{ name: 'MCOMIC', extensions: ['mcomic'] }] });
+          if (!p) return false;
+          await ed.saveAs(p);
+          await library.addFiles([p]);
+        }
+        if (ed.path) void library.refresh(ed.path);
+      } catch (e) {
+        toast(`保存失败：${(e as Error).message}`, 'error');
+        return false;
+      }
+    }
+    return true;
+  }, [confirm, toast]);
+
+  const closeEditor = useCallback(async () => {
+    const ed = editorRef.current;
+    if (ed) await ed.close();
+    editorRef.current = null;
+  }, []);
+
+  const goLibrary = useCallback(async () => {
+    if (!(await leaveEditor())) return;
+    await closeEditor();
+    setRoute({ view: 'library' });
+  }, [leaveEditor, closeEditor]);
+
+  const openReader = useCallback(
+    async (path: string) => {
+      if (!(await leaveEditor())) return;
+      await closeEditor();
+      setRoute({ view: 'reader', path, key: keyRef.current++ });
+    },
+    [leaveEditor, closeEditor],
+  );
+
+  const openEditor = useCallback(
+    async (path: string) => {
+      if (!(await leaveEditor())) return;
+      await closeEditor();
+      try {
+        const ed = await Editor.open(ipcFS, path);
+        editorRef.current = ed;
+        setRoute({ view: 'editor', editor: ed, key: keyRef.current++ });
+        if (ed.readOnly) toast('此文件标记为只读归档，保存时需确认', 'info');
+      } catch (e) {
+        toast(`无法打开编辑：${(e as Error).message}`, 'error');
+      }
+    },
+    [leaveEditor, closeEditor, toast],
+  );
+
+  const newFromPaths = useCallback(
+    async (paths: string[]) => {
+      if (!paths.length) return;
+      if (!(await leaveEditor())) return;
+      try {
+        const r = await busy('正在导入', (p) => importPaths(paths, library.data.encode, p));
+        if (!r.pages.length) {
+          toast(`没有可导入的图片${r.errors.length ? '：' + r.errors[0] : ''}`, 'error');
+          return;
+        }
+        await closeEditor();
+        const ed = Editor.create({ title: r.title, ...r.meta }, ipcFS);
+        ed.insert(0, r.pages);
+        const first = r.pages[0];
+        try {
+          ed.setCover(await makeCover(first.bytes), ed.pages[0].pageId);
+        } catch {
+          /* 无封面时回落页 0 */
+        }
+        // 新建内容视为一个整体，清掉中间的撤销步骤
+        ed.clearHistory();
+        editorRef.current = ed;
+        setRoute({ view: 'editor', editor: ed, key: keyRef.current++ });
+        toast(`已导入 ${r.pages.length} 页${r.errors.length ? `，${r.errors.length} 个错误` : ''}`, r.errors.length ? 'error' : 'ok');
+        if (r.errors.length) console.warn(r.errors);
+      } catch (e) {
+        toast(`导入失败：${(e as Error).message}`, 'error');
+      }
+    },
+    [busy, closeEditor, leaveEditor, toast],
+  );
+
+  const openPaths = useCallback(
+    async (paths: string[]) => {
+      const books: string[] = [];
+      const imports: string[] = [];
+      for (const p of paths) {
+        const st = await statPath(p);
+        if (!st) continue;
+        if (!st.isDir && bookKindOfPath(p) && !/\.zip$/i.test(p)) books.push(p);
+        else imports.push(p);
+      }
+      if (books.length) {
+        await library.addFiles(books);
+        if (books.length === 1) await openReader(books[0]);
+        else toast(`已添加 ${books.length} 本到资料库`, 'ok');
+      }
+      if (imports.length) await newFromPaths(imports);
+    },
+    [newFromPaths, openReader, toast],
+  );
+
+  useEffect(() => {
+    (async () => {
+      await initCore();
+      await installIpcZstd();
+      await library.load();
+      setReady(true);
+      const initial = await sumi.app.initialFiles();
+      if (initial.length) await openPaths(initial);
+      if (library.data.folders.length) void library.scan();
+    })().catch((e) => toast(String(e), 'error'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => sumi.app.onOpenFiles((f) => void openPaths(f)), [openPaths]);
+  useEffect(
+    () =>
+      sumi.app.onCloseRequest(async () => {
+        if (!(await leaveEditor())) return;
+        await closeEditor();
+        await library.flush();
+        sumi.app.confirmClose();
+      }),
+    [leaveEditor, closeEditor],
+  );
+
+  useEffect(() => {
+    const t =
+      route.view === 'editor'
+        ? `${route.editor.meta.title || stem(route.editor.path ?? '未命名')} — 编辑 — Sumi Viewer`
+        : route.view === 'reader'
+          ? `${stem(route.path)} — Sumi Viewer`
+          : 'Sumi Viewer';
+    void sumi.app.setTitle(t);
+  }, [route]);
+
+  const actions: AppActions = useMemo(
+    () => ({
+      openReader: (p) => void openReader(p),
+      openEditor,
+      newFromPaths,
+      openPaths,
+      goLibrary: () => void goLibrary(),
+      toast,
+      busy,
+      confirm,
+      setEditorRef: (e) => {
+        editorRef.current = e;
+      },
+    }),
+    [openReader, openEditor, newFromPaths, openPaths, goLibrary, toast, busy, confirm],
+  );
+
+  return (
+    <AppCtx.Provider value={actions}>
+      <div className="app">
+        {!ready ? (
+          <div className="splash">墨 Sumi</div>
+        ) : route.view === 'library' ? (
+          <LibraryView />
+        ) : route.view === 'reader' ? (
+          <ReaderView key={route.key} path={route.path} />
+        ) : (
+          <EditorView key={route.key} editor={route.editor} />
+        )}
+        {progress && (
+          <div className="modal-backdrop">
+            <div className="progress-card">
+              <div className="progress-title">{progress.p?.stage ?? progress.label}</div>
+              <div className="progress-bar">
+                <div
+                  className={`progress-fill ${progress.p?.total ? '' : 'indeterminate'}`}
+                  style={{ width: progress.p?.total ? `${(progress.p.done / progress.p.total) * 100}%` : undefined }}
+                />
+              </div>
+              <div className="progress-sub">{progress.p?.total ? `${progress.p.done} / ${progress.p.total}` : '请稍候…'}</div>
+            </div>
+          </div>
+        )}
+        <div className="toasts">
+          {toasts.map((t) => (
+            <div key={t.id} className={`toast toast-${t.kind}`}>
+              {t.msg}
+            </div>
+          ))}
+        </div>
+      </div>
+    </AppCtx.Provider>
+  );
+}
