@@ -378,8 +378,14 @@ textarea {
   position: fixed;
   inset: 0;
 }
+.m-reader .sumi-reader {
+  /* 移动端更紧凑的工具栏；舞台偏移与安全区由阅读器内部变量决定 */
+  --sumi-topbar-h: 42px;
+  --sumi-bottombar-h: 34px;
+  --sumi-safe-top: var(--sat);
+  --sumi-safe-bottom: var(--sab);
+}
 .m-reader .sumi-topbar {
-  height: calc(42px + var(--sat));
   padding-top: var(--sat);
   padding-left: calc(var(--sal) + 8px);
   padding-right: calc(var(--sar) + 8px);

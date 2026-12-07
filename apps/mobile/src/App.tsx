@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { initCore, naturalCompare } from '@sumi/core';
-import { configurePdf, openBook, Reader, type BookSource } from '@sumi/reader';
+import { configurePdf, externalNav, openBook, Reader, type BookSource } from '@sumi/reader';
 import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { App as CapApp } from '@capacitor/app';
+import { errText } from './err';
 import { files, type BookRef } from './platform';
 import { mobileLibrary, thumbUrl, useMobileLibrary, type MobileItem, type SortKey } from './library';
 
@@ -58,6 +59,7 @@ export function App() {
     setOpened(null);
     void files.setImmersive(false);
     void files.keepScreenOn(false);
+    void files.setVolumeKeys(false);
     await o?.source.close().catch(() => undefined);
   }, []);
 
@@ -68,7 +70,14 @@ export function App() {
       try {
         if (openedRef.current) await closeReader();
         const reader = await files.open(item.ref);
-        const source = await openBook(reader, item.ref.name);
+        let source: BookSource;
+        try {
+          source = await openBook(reader, item.ref.name);
+        } catch (e) {
+          // 打开失败要释放句柄，否则书架反复试错会杀掉 FD
+          await reader.close?.().catch(() => undefined);
+          throw e;
+        }
         let initialPage = 0;
         if (item.progress) {
           const idx = source.pageIds.indexOf(item.progress.pageId);
@@ -77,10 +86,11 @@ export function App() {
         mobileLibrary.patch(item.id, { lastOpenedAt: Date.now(), missing: false, error: undefined });
         setOpened({ item, source, initialPage });
         void files.keepScreenOn(true);
+        void files.setVolumeKeys(true);
       } catch (e) {
         console.error('[sumi] open failed', e);
-        toast.show(`无法打开：${(e as Error).message}`);
-        mobileLibrary.patch(item.id, { error: String((e as Error).message) });
+        toast.show(`无法打开：${errText(e)}`);
+        mobileLibrary.patch(item.id, { error: errText(e) });
       } finally {
         setOpening(false);
       }
@@ -99,15 +109,21 @@ export function App() {
   // 初始化
   useEffect(() => {
     let off: (() => void) | undefined;
+    let offKey: (() => void) | undefined;
     (async () => {
       await initCore();
       await mobileLibrary.load();
       const launch = await files.launchFile();
       if (launch) await openRef(launch);
       off = await files.onOpenFile((ref) => void openRef(ref));
+      // 音量键 / 遥控器翻页（只在阅读器打开时收到事件）
+      offKey = await files.onHardwareKey(({ key }) => externalNav(key === 'down' ? 1 : -1));
       void mobileLibrary.checkMissing();
-    })().catch((e) => toast.show(String(e)));
-    return () => off?.();
+    })().catch((e) => toast.show(errText(e)));
+    return () => {
+      off?.();
+      offKey?.();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -135,7 +151,7 @@ export function App() {
       if (items.length === 1 && !items[0].error) await openItem(items[0]);
       else toast.show(`已添加 ${items.length} 本`);
     } catch (e) {
-      toast.show(`导入失败：${(e as Error).message}`);
+      toast.show(`导入失败：${errText(e)}`);
     }
   };
 

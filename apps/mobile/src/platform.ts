@@ -19,6 +19,9 @@ export interface MobileFiles {
   launchFile(): Promise<BookRef | null>;
   setImmersive(on: boolean): Promise<void>;
   keepScreenOn(on: boolean): Promise<void>;
+  /** 音量键翻页开关（仅阅读时占用音量键） */
+  setVolumeKeys(on: boolean): Promise<void>;
+  onHardwareKey(cb: (k: { key: 'up' | 'down' }) => void): Promise<() => void>;
 }
 
 // ───────────────────────── Android 原生插件 ─────────────────────────
@@ -31,7 +34,9 @@ interface SumiFilesPlugin {
   exists(o: { uri: string }): Promise<{ exists: boolean }>;
   getLaunchFile(): Promise<{ file?: BookRef }>;
   keepScreenOn(o: { on: boolean }): Promise<void>;
+  setVolumeKeys(o: { on: boolean }): Promise<void>;
   addListener(ev: 'openFile', cb: (f: BookRef) => void): Promise<PluginListenerHandle>;
+  addListener(ev: 'hardwareKey', cb: (k: { key: 'up' | 'down' }) => void): Promise<PluginListenerHandle>;
 }
 
 const SumiFiles = registerPlugin<SumiFilesPlugin>('SumiFiles');
@@ -123,6 +128,13 @@ const androidFiles: MobileFiles = {
   async keepScreenOn(on) {
     await SumiFiles.keepScreenOn({ on }).catch(() => undefined);
   },
+  async setVolumeKeys(on) {
+    await SumiFiles.setVolumeKeys({ on }).catch(() => undefined);
+  },
+  async onHardwareKey(cb) {
+    const h = await SumiFiles.addListener('hardwareKey', cb);
+    return () => void h.remove();
+  },
 };
 
 // ───────────────────────── 浏览器回落（开发 / 调试） ─────────────────────────
@@ -173,6 +185,10 @@ const webFiles: MobileFiles = {
     }
   },
   async keepScreenOn() {},
+  async setVolumeKeys() {},
+  async onHardwareKey() {
+    return () => undefined;
+  },
 };
 
 export const files: MobileFiles = Capacitor.getPlatform() === 'android' ? androidFiles : webFiles;

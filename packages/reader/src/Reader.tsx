@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { PageCache, type CachedPage } from './cache';
+import { setExternalNav } from './external';
 import type { BookSource, PageSize } from './sources';
 import { Icon } from './icons';
 
@@ -635,6 +636,15 @@ export function Reader(props: ReaderProps) {
     },
     [n],
   );
+
+  // 外部翻页（Android 音量键、遥控器、蓝牙翻页器等）
+  useEffect(() => {
+    setExternalNav((delta) => {
+      if (mode === 'scroll') jumpTo(page + delta);
+      else navigate(delta);
+    });
+    return () => setExternalNav(null);
+  }, [mode, navigate, jumpTo, page]);
 
   const toggleFullscreen = useCallback(() => {
     if (props.onToggleFullscreen) return props.onToggleFullscreen();

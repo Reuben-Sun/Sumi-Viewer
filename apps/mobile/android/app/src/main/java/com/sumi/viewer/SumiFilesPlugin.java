@@ -57,10 +57,28 @@ public class SumiFilesPlugin extends Plugin {
     private JSObject pendingLaunch;
     private Intent lastHandledIntent;
 
+    private static volatile boolean volumeKeys = false;
+    private static volatile SumiFilesPlugin instance;
+
     @Override
     public void load() {
+        instance = this;
         Activity act = getActivity();
         if (act != null) handleIntent(act.getIntent(), false);
+    }
+
+    /** 阅读器是否占用音量键（MainActivity.dispatchKeyEvent 同步查询，不能阻塞） */
+    static boolean volumeKeysAsPageTurn() {
+        return volumeKeys;
+    }
+
+    /** 在主线程把硬件按键事件推给 Web 侧 */
+    static void emitHardwareKey(String key) {
+        SumiFilesPlugin p = instance;
+        if (p == null) return;
+        JSObject o = new JSObject();
+        o.put("key", key);
+        p.notifyListeners("hardwareKey", o);
     }
 
     @Override
@@ -71,6 +89,8 @@ public class SumiFilesPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        if (instance == this) instance = null;
+        volumeKeys = false;
         io.shutdown();
         super.handleOnDestroy();
     }
@@ -226,6 +246,13 @@ public class SumiFilesPlugin extends Plugin {
                 } catch (Exception ignored) {}
             }
         }
+        call.resolve();
+    }
+
+    /** 阅读器打开/关闭时开关音量键翻页 */
+    @PluginMethod
+    public void setVolumeKeys(PluginCall call) {
+        volumeKeys = Boolean.TRUE.equals(call.getBoolean("on", false));
         call.resolve();
     }
 

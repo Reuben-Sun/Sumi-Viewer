@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 启动页底色与图标一致：深底 + 居中图标 -->
+    <color name="splash_bg">#16171A</color>
+</resources>

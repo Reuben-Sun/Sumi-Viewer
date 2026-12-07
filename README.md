@@ -76,6 +76,24 @@ npm run build:android    # → apps/mobile/android/app/build/outputs/apk/debug/a
 cd apps/mobile && npx cap open android   # 用 Android Studio 打开
 ```
 
+`JAVA_HOME` 必须是 JDK 21（Android Studio 自带的 JBR 即可：`/Applications/Android Studio.app/Contents/jbr/Contents/Home`）。
+
+装到真机：
+
+```bash
+ADB=~/Library/Android/sdk/platform-tools/adb
+$ADB install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+vivo / OPPO 等机型需要先在开发者选项里允许「USB 安装」，否则会报 `INSTALL_FAILED_ABORTED: User rejected permissions`。
+
+真机调试 WebView（debug 包运行中）：
+
+```bash
+node scripts/android-eval.mjs "document.querySelector('.sumi-pageno')?.textContent"
+node scripts/android-eval.mjs --json "({w: innerWidth, h: innerHeight})"
+```
+
 发布版请在 `apps/mobile/android/app/build.gradle` 配置 `signingConfigs`，然后 `npm run android:release -w @sumi/mobile`。
 
 ## 关键实现说明
@@ -89,6 +107,7 @@ cd apps/mobile && npx cap open android   # 用 Android Studio 打开
 | 封面 §3.7 | 编辑器生成 ≤512px WebP 封面块；黑白页无损与有损择小 |
 | 进度 §8.3 | 以 `page_id` 为键，重排 / 替换后仍指向同一页 |
 | Android 读取 | SAF 持久授权引用原文件；随机读走 WebView 拦截路由 `/_sumi/read`（二进制，免 base64） |
+| Android 阅读体验 | 沉浸式全屏 + 常亮；音量键翻页（仅阅读器内占用，由 `MainActivity.dispatchKeyEvent` 转发到 `@sumi/reader` 的 `externalNav` 通道）；顶栏/底条高度用 CSS 变量，舞台按变量让位，UI 显示时不遮画面 |
 
 ## 后续
 

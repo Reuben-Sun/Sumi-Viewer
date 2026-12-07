@@ -17,7 +17,8 @@
     "dist:win": "npm run dist:win -w @sumi/desktop",
     "dev:mobile": "npm run dev -w @sumi/mobile",
     "build:android": "npm run android:build -w @sumi/mobile",
-    "build:shell-ext": "node scripts/build-shell-ext.mjs --both"
+    "build:shell-ext": "node scripts/build-shell-ext.mjs --both",
+    "android:eval": "node scripts/android-eval.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { Archive, readCover, type ReadingDirection } from '@sumi/core';
 import { openBook, stripExt, type ReaderSettings } from '@sumi/reader';
+import { errText } from './err';
 import { files, type BookRef } from './platform';
 import { idbAll, idbDelete, idbGet, idbPut } from './db';
 
@@ -170,7 +171,7 @@ export const mobileLibrary = {
       }
     } catch (e) {
       console.error('[sumi] index failed', ref.name, e);
-      it.error = String((e as Error).message ?? e);
+      it.error = errText(e);
     } finally {
       await reader?.close?.().catch(() => undefined);
     }
