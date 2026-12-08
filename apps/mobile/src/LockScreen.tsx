@@ -2,11 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { cooldownMs, createLock, isValidPattern, MIN_POINTS, normalizePattern, verifyLock, type LockRecord } from './lock';
 import { lockStore } from './lockStore';
 
-/** 九点位置（百分比），画线用 */
+/**
+ * 九点位置（百分比），画线用。
+ *
+ * 必须是「格子中心」而不是格线交点：命中判定按中心算距离，
+ * 用 0/50/100 的话最外圈的点会画在容器边缘，手指放上去永远判不中。
+ */
 const DOTS = Array.from({ length: 9 }, (_, i) => ({
   i,
-  x: (i % 3) * 50,
-  y: Math.floor(i / 3) * 50,
+  x: (((i % 3) + 0.5) / 3) * 100,
+  y: ((Math.floor(i / 3) + 0.5) / 3) * 100,
 }));
 
 type Mode =
@@ -52,7 +57,7 @@ export function LockScreen({ mode, onCancel }: { mode: Mode; onCancel?: () => vo
     const cx = r.left + (col + 0.5) * cell;
     const cy = r.top + (row + 0.5) * cell;
     // 离点太远不算命中，避免滑过空隙也连上
-    if (Math.hypot(clientX - cx, clientY - cy) > cell * 0.42) return null;
+    if (Math.hypot(clientX - cx, clientY - cy) > cell * 0.5) return null;
     return row * 3 + col;
   }, []);
 
@@ -160,7 +165,8 @@ export function LockScreen({ mode, onCancel }: { mode: Mode; onCancel?: () => vo
     mode.onDone();
   };
 
-  const linePts = path.map((i) => `${DOTS[i].x}%,${DOTS[i].y}%`).join(' ');
+  // SVG 的 points 只认数字（用户坐标），不能带 %；viewBox 是 0..100，正好对应百分比数值
+  const linePts = path.map((i) => `${DOTS[i].x},${DOTS[i].y}`).join(' ');
   const title =
     mode.kind === 'set'
       ? first
