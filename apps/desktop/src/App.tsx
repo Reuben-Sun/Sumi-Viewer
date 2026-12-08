@@ -9,7 +9,9 @@ import { importPaths, type ImportProgress } from './lib/importer';
 import { writeBackTags as writeBackToFiles } from './lib/writeback';
 import { makeCover } from './lib/encode';
 import { basename, bookKindOfPath, fmtBytes, joinPath, stem } from './lib/util';
-import { uniqueName } from './lib/naming';
+import { reserveUnique } from './lib/naming';
+import { concurrencyCap, initialConcurrency, runAdaptive } from './lib/parallel';
+import { encoderParallelism } from './lib/encode';
 import { LibraryView } from './views/LibraryView';
 import { ReaderView } from './views/ReaderView';
 import { EditorView } from './views/EditorView';
@@ -166,37 +168,68 @@ export function App() {
     [busy, closeEditor, leaveEditor, toast],
   );
 
-  /** 一个路径组 → 一个 .mcomic（目录/图片集合成一本，压缩包单独转） */
+  /** 同一目录里并行转换时预占名字，避免两本同名各写一份 */
+  const reserved = useRef(new Map<string, Set<string>>());
+
+  const reserveName = async (dir: string, base: string, ext: string): Promise<string> => {
+    let set = reserved.current.get(dir);
+    if (!set) {
+      const names = new Set<string>((await sumi.fs.readDir(dir)).map((e: { name: string }) => e.name));
+      set = names;
+      reserved.current.set(dir, set);
+    }
+    return reserveUnique(set, base, ext);
+  };
+
+  /**
+   * 一个路径组 → 一个 .mcomic（目录/图片集合成一本，压缩包单独转）。
+   *
+   * targetDir 指定产物落在哪个文件夹（在"文件夹"页面导入时用它）；
+   * 不指定就放在源文件旁边。report 由调用方传入时不再自己弹进度框，
+   * 这样批量并行转换可以合成一个总进度。
+   */
   const convertOne = useCallback(
-    async (paths: string[], open: boolean) => {
-      const r = await busy('正在转换为 MCOMIC', (p) => importPaths(paths, library.data.encode, p));
-      if (!r.pages.length) {
-        toast(`没有可转换的图片${r.errors.length ? '：' + r.errors[0] : ''}`, 'error');
-        return;
-      }
-      const src = paths[0];
-      const dir = src.replace(/[\\/][^\\/]+$/, '') || src;
-      const taken = new Set<string>((await sumi.fs.readDir(dir)).map((e: { name: string }) => e.name));
-      const target = joinPath(dir, uniqueName(taken, stem(src), '.mcomic'));
-      const ed = Editor.create({ ...r.meta, title: r.meta.title || stem(src) }, ipcFS);
-      ed.insert(0, r.pages);
+    async (paths: string[], open: boolean, opts: { targetDir?: string; report?: (p: ImportProgress) => void } = {}) => {
+      // 自己弹进度框时结束必须收掉，否则遮罩层会一直盖着界面
+      const own = !opts.report;
+      const report = opts.report ?? ((p: ImportProgress) => setProgress({ label: '正在转换为 MCOMIC', p }));
+      const step = async <T,>(label: string, fn: () => Promise<T>): Promise<T> => {
+        report({ stage: label, done: 0, total: 0 });
+        return fn();
+      };
       try {
-        ed.setCover(await makeCover(r.pages[0].bytes), ed.pages[0].pageId);
-      } catch {
-        /* 无封面时回落第 1 页 */
+        const r = await step('正在分析', () => importPaths(paths, library.data.encode, opts.report));
+        if (!r.pages.length) {
+          toast(`没有可转换的图片${r.errors.length ? '：' + r.errors[0] : ''}`, 'error');
+          return null;
+        }
+        const src = paths[0];
+        const dir = opts.targetDir || src.replace(/[\\/][^\\/]+$/, '') || src;
+        const name = await reserveName(dir, stem(src), '.mcomic');
+        const target = joinPath(dir, name);
+        const ed = Editor.create({ ...r.meta, title: r.meta.title || stem(src) }, ipcFS);
+        ed.insert(0, r.pages);
+        try {
+          ed.setCover(await makeCover(r.pages[0].bytes), ed.pages[0].pageId);
+        } catch {
+          /* 无封面时回落第 1 页 */
+        }
+        const saved = await step('正在写入 MCOMIC', () => ed.saveAs(target));
+        await ed.close();
+        await library.addFiles([target]);
+        const enc = library.data.encode;
+        const q = enc.codec === 'original' ? '原图' : enc.quality >= 100 ? '无损' : `q${enc.quality}`;
+        toast(
+          `已转为 ${basename(target)}：${r.pages.length} 页 · ${fmtBytes(saved.after)}（${enc.codec === 'original' ? '原图' : enc.codec.toUpperCase()} · ${q}）${r.errors.length ? `，${r.errors.length} 个错误` : ''}`,
+          r.errors.length ? 'error' : 'ok',
+        );
+        if (open) await openReader(target);
+        return target;
+      } finally {
+        if (own) setProgress(null);
       }
-      const saved = await busy('正在写入 MCOMIC', () => ed.saveAs(target));
-      await ed.close();
-      await library.addFiles([target]);
-      const enc = library.data.encode;
-      const q = enc.codec === 'original' ? '原图' : enc.quality >= 100 ? '无损' : `q${enc.quality}`;
-      toast(
-        `已转为 ${basename(target)}：${r.pages.length} 页 · ${fmtBytes(saved.after)}（${enc.codec === 'original' ? '原图' : enc.codec.toUpperCase()} · ${q}）${r.errors.length ? `，${r.errors.length} 个错误` : ''}`,
-        r.errors.length ? 'error' : 'ok',
-      );
-      if (open) await openReader(target);
     },
-    [busy, openReader, toast],
+    [openReader, toast],
   );
 
   /**
@@ -206,22 +239,69 @@ export function App() {
    * 多个压缩包各自转成一本；目录 / 图片集合仍然合成一本。
    */
   const convertArchives = useCallback(
-    async (paths: string[]) => {
+    async (paths: string[], targetDir?: string) => {
       if (!paths.length) return;
       const archives = paths.filter((p) => /\.(cbz|zip)$/i.test(p));
       const rest = paths.filter((p) => !archives.includes(p));
+      const single = archives.length + rest.length === 1;
       try {
-        for (const a of archives) await convertOne([a], archives.length + rest.length === 1);
-        if (rest.length) await convertOne(rest, archives.length === 0 && rest.length > 0);
+        if (archives.length === 1) {
+          await convertOne([archives[0]], single, { targetDir });
+        } else if (archives.length > 1) {
+          // 多本并行：起点按核数/编码池估，跑起来按单本耗时自适应加减
+          const cores = navigator.hardwareConcurrency || 4;
+          const start = initialConcurrency({ cores, count: archives.length, encoders: encoderParallelism() });
+          const cap = concurrencyCap(cores);
+          let finished = 0;
+          let conc = start;
+          // 进度框只显示 stage（p 存在时 label 不展示），所以并行度要拼进 stage
+          const report = (stage: string, done: number, total: number, c = conc) => {
+            conc = c;
+            setProgress({
+              label: '正在转换',
+              p: {
+                stage: `正在并行转换 ${archives.length} 本${c > 1 ? `（并行 ${c}）` : ''}${stage ? ` · ${stage}` : ''}`,
+                done,
+                total,
+              },
+            });
+          };
+          report('排队中', 0, archives.length);
+          try {
+            await runAdaptive(archives, {
+              start,
+              cap,
+              adapt: true,
+              fn: (a) =>
+                convertOne([a], false, {
+                  targetDir,
+                  report: (p) => {
+                    const now = p.total ? `${basename(a)} ${p.stage} ${p.done}/${p.total}` : `${basename(a)} ${p.stage}`;
+                    report(now, finished, archives.length);
+                  },
+                }).finally(() => {
+                  finished++;
+                }),
+              onDone: (d, c) => report('转换中', d, archives.length, c),
+            });
+          } finally {
+            setProgress(null);
+          }
+          toast(`已转换 ${archives.length} 本为 MCOMIC${targetDir ? `（放进 ${basename(targetDir)}）` : ''}`, 'ok');
+        }
+        if (rest.length) {
+          await busy('正在转换为 MCOMIC', () => convertOne(rest, archives.length === 0, { targetDir }));
+        }
       } catch (e) {
+        setProgress(null);
         toast(`转换失败：${(e as Error).message}`, 'error');
       }
     },
-    [convertOne, toast],
+    [busy, convertOne, toast],
   );
 
   const openPaths = useCallback(
-    async (paths: string[], opts: { convertArchives?: boolean } = {}) => {
+    async (paths: string[], opts: { convertArchives?: boolean; outputDir?: string } = {}) => {
       const convert = opts.convertArchives !== false;
       const books: string[] = [];
       const images: string[] = [];
@@ -244,7 +324,7 @@ export function App() {
       // 单张图片直接读；多张图片按自然顺序作为一本临时“书”读
       if (images.length === 1) await openReader(images[0]);
       else if (images.length > 1) await openImages(images);
-      if (imports.length) await convertArchives(imports);
+      if (imports.length) await convertArchives(imports, opts.outputDir);
     },
     [convertArchives, openReader, openImages, toast],
   );

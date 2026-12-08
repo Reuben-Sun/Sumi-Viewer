@@ -4,6 +4,9 @@ import { mkdtempSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ensureFixtures } from './fixtures.mjs';
+import { watchdog } from './harness.mjs';
+
+watchdog(240000, 'desktop-images.mjs'); // 总时长上限，超时判失败
 
 const dir = ensureFixtures(join(tmpdir(), 'sumi-images'));
 const out = '/tmp/sumi-shots';
@@ -19,6 +22,8 @@ const launch = (args) =>
 for (const [tag, files] of [['n1-single-png', [join(dir, '图片文件夹', '第2页.png')]]]) {
   const app = await launch(files);
   const win = await app.firstWindow();
+win.setDefaultTimeout(15000);
+win.setDefaultTimeout(15000); // 任何操作卡住 15s 即失败，不无限等
   hook(win);
   await win.waitForSelector('.sumi-page:not(.sumi-page-loading)', { timeout: 20000 });
   await win.waitForTimeout(500);
@@ -32,6 +37,7 @@ for (const [tag, files] of [['n1-single-png', [join(dir, '图片文件夹', '第
 const img = (n) => join(dir, '图片文件夹', `第${n}页.png`);
 const app = await launch([img(11), img(2), img(10)]);
 const win = await app.firstWindow();
+win.setDefaultTimeout(15000);
 hook(win);
 await win.waitForSelector('.sumi-page:not(.sumi-page-loading)', { timeout: 20000 });
 await win.waitForTimeout(600);

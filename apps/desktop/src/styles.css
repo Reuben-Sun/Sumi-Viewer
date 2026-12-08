@@ -1619,3 +1619,37 @@ table.kv {
 .tag-editor input:focus-visible {
   box-shadow: none;
 }
+
+/* ── 标签建议（记住用过的标签，点一下即可） ── */
+.tag-editor-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.tag-sugg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.tag-sugg-hint {
+  font-size: var(--fs-xs);
+  color: var(--fg-subtle);
+}
+.chip.sugg {
+  padding: 2px var(--sp-3);
+  border: 1px dashed var(--hairline-strong);
+  background: transparent;
+  color: var(--fg-secondary);
+  cursor: pointer;
+}
+.chip.sugg:hover {
+  border-color: var(--accent);
+  color: var(--fg);
+}
+.chip.sugg.hi {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-muted);
+  color: var(--fg);
+}

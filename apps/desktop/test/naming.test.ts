@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { uniqueName } from '../src/lib/naming';
+import { reserveUnique, uniqueName } from '../src/lib/naming';
 
 describe('转换产物命名', () => {
   it('没冲突就用原名', () => {
@@ -21,5 +21,26 @@ describe('转换产物命名', () => {
 
   it('保留带点、带括号的原名', () => {
     expect(uniqueName(new Set(), 'Vol.1 (修正)', '.mcomic')).toBe('Vol.1 (修正).mcomic');
+  });
+});
+
+describe('并行分配名字', () => {
+  it('同一批里连续分配不会撞名', () => {
+    const taken = new Set<string>();
+    expect(reserveUnique(taken, '书', '.mcomic')).toBe('书.mcomic');
+    expect(reserveUnique(taken, '书', '.mcomic')).toBe('书 (1).mcomic');
+    expect(reserveUnique(taken, '书', '.mcomic')).toBe('书 (2).mcomic');
+  });
+
+  it('分配过的名字会留在 taken 里（目录里已有文件也不撞）', () => {
+    const taken = new Set(['a.mcomic']);
+    expect(reserveUnique(taken, 'a', '.mcomic')).toBe('a (1).mcomic');
+    expect(taken.has('a (1).mcomic')).toBe(true);
+  });
+
+  it('大小写不敏感', () => {
+    const taken = new Set<string>();
+    expect(reserveUnique(taken, 'A', '.mcomic')).toBe('A.mcomic');
+    expect(reserveUnique(taken, 'a', '.mcomic')).toBe('a (1).mcomic');
   });
 });

@@ -3,6 +3,7 @@ import { naturalCompare } from '@sumi/core';
 import { useApp } from '../context';
 import { library, thumbUrl, useLibrary, type LibraryItem, type SortKey } from '../lib/library';
 import { needsWriteBack } from '../lib/writeback';
+import { parseTagInput, tagSuggestions } from '../lib/tags';
 import { sumi } from '../lib/sumi';
 import { DEFAULT_ENCODE, QUALITY_PRESETS, presetOf, type EncodeOptions, type QualityPreset } from '../lib/encode';
 import { basename, fmtBytes, fmtDate } from '../lib/util';
@@ -213,13 +214,30 @@ export function LibraryView() {
     }
   };
 
+  /**
+   * 当前停在某个文件夹页面时，导入的 .zip/.cbz 转出的 .mcomic 放进这个文件夹；
+   * 在"全部/标签/系列"等页面里则沿用旧行为（放在源文件旁边）。
+   */
+  const outputDir = filter.k === 'folder' ? filter.v : undefined;
+
+  /** 在这个文件夹里导入：选文件 → 转换产物直接落到该文件夹 */
+  const importIntoFolder = async (dir: string) => {
+    const paths = await sumi.dialog.open({
+      properties: ['openFile', 'multiSelections'],
+      filters: [
+        { name: '压缩包 / 图片 / PDF', extensions: ['zip', 'cbz', 'pdf', 'png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'bmp'] },
+      ],
+    });
+    if (paths.length) await app.openPaths(paths, { outputDir: dir });
+  };
+
   const onDrop = async (e: DragEvent) => {
     e.preventDefault();
     setDragOver(false);
     const paths = [...e.dataTransfer.files].map((f) => sumi.pathForFile(f)).filter(Boolean);
     if (!paths.length) return;
     // Shift 拖入：不转换 .cbz/.zip，直接当书入库
-    await app.openPaths(paths, { convertArchives: !e.shiftKey });
+    await app.openPaths(paths, { convertArchives: !e.shiftKey, outputDir });
   };
 
   const contextMenu = (e: React.MouseEvent, it: LibraryItem) => {
@@ -318,6 +336,9 @@ export function LibraryView() {
         {data.folders.map((f) => (
           <div key={f} className="side-folder">
             <SideItem f={{ k: 'folder', v: f }} label={basename(f)} icon={Ico.folder} />
+            <button className="icon-btn small" title="在此文件夹导入（zip 转出的 .mcomic 放这里）" onClick={() => void importIntoFolder(f)}>
+              {Ico.plus}
+            </button>
             <button className="icon-btn small" title="移除文件夹（不删除文件）" onClick={() => library.removeFolder(f)}>
               {Ico.x}
             </button>
@@ -361,6 +382,11 @@ export function LibraryView() {
           <button className="icon-btn" onClick={() => void library.scan()} disabled={!!scanning} title="重新扫描文件夹">
             {Ico.refresh}
           </button>
+          {outputDir && (
+            <span className="scan-status" title={outputDir}>
+              导入到 {basename(outputDir)}
+            </span>
+          )}
           <button className="btn ghost" onClick={openFiles}>
             {Ico.open} 打开
           </button>
@@ -453,33 +479,85 @@ export function LibraryView() {
 }
 
 function TagEditor({ tags, onChange }: { tags: string[]; onChange: (t: string[]) => void }) {
+  const data = useLibrary();
   const [v, setV] = useState('');
-  const add = () => {
-    const parts = v
-      .split(/[,，]/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (parts.length) onChange([...new Set([...tags, ...parts])]);
-    setV('');
+  const [hi, setHi] = useState(0);
+  // 输入时有匹配就给匹配，没输入就给最近用过的几个
+  const sugg = useMemo(() => tagSuggestions(data.knownTags ?? [], v, tags, 8), [data.knownTags, v, tags]);
+
+  const commit = (picked: string[]) => {
+    if (!picked.length) return;
+    onChange([...new Set([...tags, ...picked])]);
+    library.rememberTags(picked);
   };
+  const addTyped = () => {
+    const parts = parseTagInput(v);
+    if (parts.length) commit(parts);
+    setV('');
+    setHi(0);
+  };
+  const take = (t: string) => {
+    commit([t]);
+    setV('');
+    setHi(0);
+  };
+
   return (
-    <div className="tag-editor">
-      {tags.map((t) => (
-        <span key={t} className="chip">
-          {t}
-          <button onClick={() => onChange(tags.filter((x) => x !== t))}>×</button>
-        </span>
-      ))}
-      <input
-        value={v}
-        placeholder="添加标签…"
-        onChange={(e) => setV(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') add();
-          if (e.key === 'Backspace' && !v && tags.length) onChange(tags.slice(0, -1));
-        }}
-        onBlur={add}
-      />
+    <div className="tag-editor-wrap">
+      <div className="tag-editor">
+        {tags.map((t) => (
+          <span key={t} className="chip">
+            {t}
+            <button onClick={() => onChange(tags.filter((x) => x !== t))}>×</button>
+          </span>
+        ))}
+        <input
+          value={v}
+          placeholder="添加标签…"
+          onChange={(e) => {
+            setV(e.target.value);
+            setHi(0);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown' && sugg.length) {
+              e.preventDefault();
+              setHi((i) => (i + 1) % sugg.length);
+            } else if (e.key === 'ArrowUp' && sugg.length) {
+              e.preventDefault();
+              setHi((i) => (i - 1 + sugg.length) % sugg.length);
+            } else if ((e.key === 'Tab' || (e.key === 'Enter' && sugg[hi])) && sugg.length) {
+              e.preventDefault();
+              take(sugg[Math.min(hi, sugg.length - 1)]);
+            } else if (e.key === 'Enter') addTyped();
+            else if (e.key === 'Backspace' && !v && tags.length) onChange(tags.slice(0, -1));
+            else if (e.key === 'Escape') setV('');
+          }}
+          onBlur={() => {
+            if (sugg.length === 0) addTyped();
+            else if (v === '' && tags.length === 0 && sugg.length) {
+              /* 空输入时失焦不动，避免误加 */
+            } else addTyped();
+          }}
+        />
+      </div>
+      {sugg.length > 0 && (
+        <div className="tag-sugg">
+          <span className="tag-sugg-hint">{v ? '匹配' : '最近用过'}</span>
+          {sugg.map((t, i) => (
+            <button
+              key={t}
+              className={`chip sugg ${i === hi ? 'hi' : ''}`}
+              // onMouseDown 抢在 blur 之前，否则点不到
+              onMouseDown={(e) => {
+                e.preventDefault();
+                take(t);
+              }}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -627,7 +705,22 @@ function Inspector({ item }: { item: LibraryItem }) {
 
 function MultiInspector({ items, onRemove }: { items: LibraryItem[]; onRemove: () => void }) {
   const app = useApp();
+  const data = useLibrary();
   const [tag, setTag] = useState('');
+  // 建议 = 用过的标签里，这批书还没有的那些
+  const batchSugg = useMemo(() => {
+    const have = new Set(items.flatMap((it) => it.tags));
+    return tagSuggestions(data.knownTags ?? [], tag, [...have], 8);
+  }, [data.knownTags, tag, items]);
+
+  const addTag = (name?: string) => {
+    const t = (name ?? tag).trim();
+    if (!t) return;
+    for (const it of items) if (!it.tags.includes(t)) library.patchItem(it.id, { tags: [...it.tags, t] });
+    library.rememberTags([t]);
+    setTag('');
+  };
+
   return (
     <div className="insp">
       <div className="multi-covers">
@@ -641,19 +734,29 @@ function MultiInspector({ items, onRemove }: { items: LibraryItem[]; onRemove: (
       <div className="dim">{fmtBytes(items.reduce((a, b) => a + b.size, 0))}</div>
       <div className="insp-label">批量添加标签</div>
       <div className="row">
-        <input className="input" value={tag} onChange={(e) => setTag(e.target.value)} placeholder="标签名" />
-        <button
-          className="btn"
-          onClick={() => {
-            const t = tag.trim();
-            if (!t) return;
-            for (const it of items) if (!it.tags.includes(t)) library.patchItem(it.id, { tags: [...it.tags, t] });
-            setTag('');
+        <input
+          className="input"
+          value={tag}
+          onChange={(e) => setTag(e.target.value)}
+          placeholder="标签名"
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') addTag();
           }}
-        >
+        />
+        <button className="btn" onClick={() => addTag()}>
           添加
         </button>
       </div>
+      {batchSugg.length > 0 && (
+        <div className="tag-sugg">
+          <span className="tag-sugg-hint">{tag ? '匹配' : '最近用过'}</span>
+          {batchSugg.map((t) => (
+            <button key={t} className="chip sugg" onMouseDown={(e) => (e.preventDefault(), addTag(t))}>
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="insp-actions" style={{ marginTop: 16 }}>
         {items.some(needsWriteBack) && (
           <button

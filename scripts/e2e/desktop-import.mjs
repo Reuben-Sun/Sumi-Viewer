@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ensureFixtures } from './fixtures.mjs';
+import { watchdog } from './harness.mjs';
 
 const dir = join(tmpdir(), 'sumi-import');
 rmSync(dir, { recursive: true, force: true });
@@ -25,8 +26,11 @@ const check = (c, m) => {
 };
 const logs = [];
 const launch = async (args) => {
-  const app = await electron.launch({ args: ['apps/desktop', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'ud-'))}`, ...args] });
+  watchdog(240000, 'desktop-import.mjs');
+const app = await electron.launch({ args: ['apps/desktop', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'ud-'))}`, ...args] });
   const win = await app.firstWindow();
+win.setDefaultTimeout(15000);
+win.setDefaultTimeout(15000); // 任何操作卡住 15s 即失败，不无限等
   win.on('pageerror', (e) => logs.push('pageerror ' + e.message));
   win.on('console', (m) => m.type() === 'error' && logs.push(m.text()));
   return { app, win };

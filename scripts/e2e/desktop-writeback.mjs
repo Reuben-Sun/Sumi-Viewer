@@ -9,6 +9,9 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs
 import { ensureFixtures } from './fixtures.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { watchdog } from './harness.mjs';
+
+watchdog(240000, 'desktop-writeback.mjs'); // 总时长上限，超时判失败
 
 // 用 CLI 检查产物（脚本跑在 Node 里，不能直接 import TS 源码）
 const info = (p) => execFileSync('node', ['packages/cli/dist/mcomic.js', 'info', p], { encoding: 'utf8' });
@@ -35,6 +38,7 @@ const check = (cond, msg) => {
 // ── 1) .cbz 打开 → 自动转换 ──
 let app = await launch([join(dir, '示例.cbz')]);
 let win = await app.firstWindow();
+win.setDefaultTimeout(15000);
 hook(win);
 await win.waitForSelector('.sumi-page:not(.sumi-page-loading), .page-card', { timeout: 60000 });
 await win.waitForTimeout(4000);
@@ -83,6 +87,7 @@ await app.close();
 
 app = await launch([join(dir, '单页.pdf')]);
 win = await app.firstWindow();
+win.setDefaultTimeout(15000);
 hook(win);
 await win.waitForSelector('.sumi-page:not(.sumi-page-loading)', { timeout: 40000 });
 await win.keyboard.press('Escape');
@@ -116,6 +121,7 @@ for (const f of ['示例.mcomic', '第二本.mcomic']) {
 }
 app = await launch([join(dir, '示例.cbz'), join(dir, '第二本.cbz')]);
 win = await app.firstWindow();
+win.setDefaultTimeout(15000);
 hook(win);
 await win.waitForTimeout(12000);
 // 两本页数不同（6 / 3），各自等于源页数才说明没有被合并成一本

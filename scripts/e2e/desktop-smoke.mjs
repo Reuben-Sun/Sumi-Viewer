@@ -7,6 +7,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { makeCbz } from './fixtures.mjs';
+import { watchdog } from './harness.mjs';
 
 function makeSample() {
   const dir = join(tmpdir(), 'sumi-smoke');
@@ -23,11 +24,14 @@ const file = process.argv[2] ? resolve(process.argv[2]) : makeSample();
 const out = resolve(process.argv[3] ?? '/tmp/sumi-shots');
 mkdirSync(out, { recursive: true });
 const userData = mkdtempSync(join(tmpdir(), 'sumi-ud-'));
+watchdog(240000, 'desktop-smoke.mjs');
 const app = await electron.launch({
   args: ['apps/desktop', `--user-data-dir=${userData}`, file],
   cwd: process.cwd(),
 });
 const win = await app.firstWindow();
+win.setDefaultTimeout(15000);
+win.setDefaultTimeout(15000); // 任何操作卡住 15s 即失败，不无限等
 const logs = [];
 win.on('console', (m) => logs.push(`[${m.type()}] ${m.text()}`));
 win.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`));

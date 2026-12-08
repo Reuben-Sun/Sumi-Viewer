@@ -5,6 +5,7 @@ import { mkdtempSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { makeBook, makePdf } from './fixtures.mjs';
+import { watchdog } from './harness.mjs';
 
 const out = process.argv[2] ?? '/tmp/sumi-audit';
 mkdirSync(out, { recursive: true });
@@ -18,8 +19,11 @@ const books = [
 makePdf(join(lib, '设计手册.pdf'), 4);
 books.push(join(lib, '设计手册.pdf'));
 const ud = mkdtempSync(join(tmpdir(), 'ud-'));
+watchdog(240000, 'audit.mjs');
 const app = await electron.launch({ args: ['apps/desktop', `--user-data-dir=${ud}`, ...books], cwd: process.cwd() });
 const win = await app.firstWindow();
+win.setDefaultTimeout(15000);
+win.setDefaultTimeout(15000); // 任何操作卡住 15s 即失败，不无限等
 await win.setViewportSize({ width: 1440, height: 900 }).catch(() => {});
 const errs = [];
 win.on('pageerror', (e) => errs.push('pageerror ' + e.message));

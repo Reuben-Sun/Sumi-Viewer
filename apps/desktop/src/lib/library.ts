@@ -5,6 +5,7 @@ import { IpcFile, statPath, sumi, walk } from './sumi';
 import { readSidecarTags } from './writeback';
 import { DEFAULT_ENCODE, makeThumb, type EncodeOptions } from './encode';
 import { BOOK_EXTS, basename, blobUrl, bookKindOfPath, pool, stem } from './util';
+import { rememberTags } from './tags';
 
 export interface Progress {
   page: number;
@@ -54,6 +55,8 @@ export interface LibraryData {
   encode: EncodeOptions;
   thumbSize: number;
   sort: SortKey;
+  /** 用过的标签（最近在前），打标签时给建议 */
+  knownTags: string[];
 }
 
 const EMPTY: LibraryData = {
@@ -65,6 +68,7 @@ const EMPTY: LibraryData = {
   encode: DEFAULT_ENCODE,
   thumbSize: 170,
   sort: 'added',
+  knownTags: [],
 };
 
 /** 文件指纹：size + 头尾各 64KB 的 XXH3（移动/重命名后重认） */
@@ -104,7 +108,13 @@ class LibraryStore {
     if (json) {
       try {
         const d = JSON.parse(json) as Partial<LibraryData>;
-        this.data = { ...EMPTY, ...d, encode: { ...DEFAULT_ENCODE, ...d.encode } };
+        const merged: LibraryData = { ...EMPTY, ...d, encode: { ...DEFAULT_ENCODE, ...d.encode } };
+        // 老库没有 knownTags：用现有书本上的标签先垫一份，不至于从零开始
+        if (!Array.isArray(merged.knownTags) || !merged.knownTags.length) {
+          const fromItems = merged.items.flatMap((it) => [...it.tags, ...it.fileTags]);
+          merged.knownTags = [...new Set(fromItems)];
+        }
+        this.data = merged;
       } catch (e) {
         console.error('library.json corrupt', e);
       }
@@ -129,6 +139,12 @@ class LibraryStore {
       this.saveTimer = null;
       await sumi.lib.save(JSON.stringify(this.data));
     }
+  }
+
+  /** 记住用过的标签（打标签时调用，供下次一键选择） */
+  rememberTags(tags: string[]) {
+    if (!tags.length) return;
+    this.update((d) => ({ ...d, knownTags: rememberTags(d.knownTags, tags) }));
   }
 
   patchItem(id: string, patch: Partial<LibraryItem>) {

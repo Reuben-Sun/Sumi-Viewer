@@ -5,16 +5,20 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { makeBook } from './fixtures.mjs';
+import { watchdog } from './harness.mjs';
 const lib = mkdtempSync(join(tmpdir(), 'sumi-theme-'));
 makeBook(join(lib, 'ch01.mcomic'), 12, { rtl: true });
 const out = '/tmp/sumi-shots';
 mkdirSync(out, { recursive: true });
 const ud = mkdtempSync(join(tmpdir(), 'ud-'));
+watchdog(240000, 'theme-shots.mjs');
 const app = await electron.launch({
   args: ['apps/desktop', `--user-data-dir=${ud}`, join(lib, 'ch01.mcomic')],
   cwd: process.cwd(),
 });
 const win = await app.firstWindow();
+win.setDefaultTimeout(15000);
+win.setDefaultTimeout(15000); // 任何操作卡住 15s 即失败，不无限等
 const errs = [];
 win.on('pageerror', (e) => errs.push('pageerror ' + e.message));
 await win.waitForSelector('.sumi-reader', { timeout: 20000 });
