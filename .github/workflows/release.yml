@@ -227,8 +227,11 @@ jobs:
         shell: bash
         run: |
           prev=$(git describe --tags --abbrev=0 --match 'v*' "$TAG^" 2>/dev/null || true)
+          # 没有签名版 APK（未配置安卓签名）时，去掉下载表与安装说明里的安卓行
+          drop_android="b"   # 空操作（有 APK 时不删任何行）
+          [[ -f "dist/SumiViewer-$VERSION-android.apk" ]] || drop_android='/Android 8\.0+/d;/^\*\*Android\*\*/d'
           {
-            sed "s/{{VERSION}}/$VERSION/g" .github/release-template.md
+            sed -e "s/{{VERSION}}/$VERSION/g" -e "$drop_android" .github/release-template.md
             echo
             echo "## 更新内容"
             echo

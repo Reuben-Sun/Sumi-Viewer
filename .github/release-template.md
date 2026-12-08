@@ -6,7 +6,7 @@
 | macOS · Intel | `SumiViewer-{{VERSION}}-mac-x64.dmg` |
 | Windows · x64（绝大多数电脑） | `SumiViewer-Setup-{{VERSION}}-x64.exe` |
 | Windows · ARM（如 Surface Pro X / 骁龙笔记本） | `SumiViewer-Setup-{{VERSION}}-arm64.exe` |
-| Android 8.0+ | `SumiViewer-{{VERSION}}-android.apk`（如有） |
+| Android 8.0+ | `SumiViewer-{{VERSION}}-android.apk` |
 
 macOS 需要 13（Ventura）或更高版本。校验和见 `SHA256SUMS.txt`。
 

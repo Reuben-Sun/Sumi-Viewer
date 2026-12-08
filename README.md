@@ -143,6 +143,33 @@ npm run build:quicklook -- --embed "apps/desktop/release/mac/Sumi Viewer.app"
 - 扩展是沙箱的（`com.apple.security.app-sandbox`），只能读系统交给它的那个文件。
 - 换过扩展二进制后要重启 `quicklookd`，脚本在 `--register` 里已经做了。
 
+## 发版
+
+推送 `v*` tag 后，GitHub Actions（`.github/workflows/release.yml`）会自动构建并发布到 Release，不用再手动上传：
+
+```bash
+npm run release -- 0.2.0 --push      # 改版本号 → 提交 → 打 tag → 推送
+```
+
+- `scripts/release.mjs` 会同时改 `package.json`、`apps/desktop`、`apps/mobile`、`package-lock.json` 与安卓的 `versionName` / `versionCode`（自动 +1）。要求工作区干净、在 `main`、不落后远端。不加 `--push` 时只在本地提交和打 tag，方便先检查。
+- 产物：macOS arm64 / x64 两个 DMG（含 Quick Look 扩展）、Windows x64 / arm64 两个安装包（含缩略图扩展）、配置了签名时的 Android APK，以及 `SHA256SUMS.txt`。更新记录按上一个 tag 之后的提交自动生成。
+- 版本号带 `-`（如 `0.2.0-beta.1`）会发成预发布。
+- 发版前想先验证：Actions → release → Run workflow，默认只构建不发布。
+- 整条流程约 10 分钟，Windows 最慢。
+
+**Android 签名**：CI 只有在仓库配置了下面 4 个 Secrets（Settings → Secrets and variables → Actions）时才会出签名版 APK 并发布；没配置时只构建调试版存档，不发布——CI 的调试签名每次都不同，用户装了之后无法覆盖升级。
+
+| Secret | 内容 |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | keystore 文件的 base64：`base64 -i sumi-release.jks \| pbcopy` |
+| `ANDROID_KEYSTORE_PASSWORD` | keystore 密码 |
+| `ANDROID_KEY_ALIAS` | 密钥别名 |
+| `ANDROID_KEY_PASSWORD` | 密钥密码（与 keystore 密码相同可不填） |
+
+必须用和本地 `keystore.properties` 相同的那个 keystore，否则已经装了旧版的用户无法升级。
+
+本机打 macOS 包：`npm run package:mac`（与 CI 同一个脚本，产物在 `apps/desktop/release/`）。
+
 ## 关键实现说明
 
 | 设计文档 | 实现 |
