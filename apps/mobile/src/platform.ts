@@ -1,6 +1,8 @@
 import { Capacitor, registerPlugin, SystemBars, type PluginListenerHandle } from '@capacitor/core';
 import { BlobReader, type RandomAccessReader } from '@sumi/core';
 import { idbGet, idbPut, idbDelete } from './db';
+import { credsOf, parseSmbUri, profileForUri, type SmbDiscovered, type SmbEntry, type SmbFoundBook, type SmbProfile } from './smb';
+import { smbProfiles } from './smbStore';
 
 /** 书籍文件引用：Android 为 content:// URI（已持久授权）或应用私有文件路径；Web 为 IndexedDB 中的 File */
 export interface BookRef {
@@ -26,6 +28,14 @@ export interface MobileFiles {
   /** 阅读亮度：-1 = 跟随系统，0.05~1 = 固定 */
   setBrightness(value: number): Promise<void>;
   onHardwareKey(cb: (k: { key: 'up' | 'down' }) => void): Promise<() => void>;
+  /** SMB：列目录（导入时浏览用）；web 回落不支持 */
+  smbList(profile: SmbProfile, path: string): Promise<SmbEntry[]>;
+  /** SMB：订阅配置变化后供 open() 解析凭据（由 library 在加载后调用） */
+  smbSyncProfiles(profiles: SmbProfile[]): void;
+  /** SMB：局域网自动发现服务器（mDNS + NetBIOS），返回 主机/端口/名字 */
+  smbDiscover(timeoutMs?: number): Promise<SmbDiscovered[]>;
+  /** SMB：只给账号密码，自动探出共享与漫画目录 */
+  smbAutoConfig(host: string, port: number, domain: string, user: string, pass: string): Promise<SmbFoundBook>;
 }
 
 // ───────────────────────── Android 原生插件 ─────────────────────────
@@ -41,6 +51,41 @@ interface SumiFilesPlugin {
   keepScreenOn(o: { on: boolean }): Promise<void>;
   setVolumeKeys(o: { on: boolean }): Promise<void>;
   setBrightness(o: { value: number }): Promise<void>;
+  smbList(o: {
+    host: string;
+    port: number;
+    share: string;
+    path: string;
+    domain: string;
+    user: string;
+    pass: string;
+  }): Promise<{ entries: SmbEntry[] }>;
+  smbOpen(o: {
+    host: string;
+    port: number;
+    share: string;
+    path: string;
+    domain: string;
+    user: string;
+    pass: string;
+  }): Promise<{ handle: number; size: number }>;
+  smbDiscover(o: { timeoutMs?: number }): Promise<{ servers: SmbDiscovered[] }>;
+  smbAutoConfig(o: {
+    host: string;
+    port: number;
+    domain: string;
+    user: string;
+    pass: string;
+  }): Promise<SmbFoundBook>;
+  smbStat(o: {
+    host: string;
+    port: number;
+    share: string;
+    path: string;
+    domain: string;
+    user: string;
+    pass: string;
+  }): Promise<{ exists: boolean; size: number }>;
   addListener(ev: 'openFile', cb: (f: BookRef) => void): Promise<PluginListenerHandle>;
   addListener(ev: 'hardwareKey', cb: (k: { key: 'up' | 'down' }) => void): Promise<PluginListenerHandle>;
 }
@@ -101,6 +146,27 @@ class NativeReader implements RandomAccessReader {
   }
 }
 
+/** 当前已知的 SMB 配置（由 library 同步进来，open() 靠它取凭据） */
+let knownProfiles: SmbProfile[] = [];
+
+const isSmbRef = (ref: BookRef) => ref.uri.startsWith('smb://');
+
+/** smb:// URI + 配置 → 原生调用参数 */
+function smbTarget(ref: BookRef): { host: string; port: number; share: string; path: string; domain: string; user: string; pass: string } | null {
+  const parsed = parseSmbUri(ref.uri);
+  if (!parsed) return null;
+  const p = profileForUri(knownProfiles, ref.uri) ?? profileForUri(smbProfiles.get(), ref.uri);
+  if (!p) return null;
+  return { host: p.host, port: p.port, share: parsed.share, path: parsed.path, ...credsOf(p) };
+}
+
+async function openSmb(ref: BookRef): Promise<RandomAccessReader> {
+  const target = smbTarget(ref);
+  if (!target) throw new Error('找不到该 SMB 服务器的配置，请重新添加');
+  const { handle, size } = await SumiFiles.smbOpen(target);
+  return new NativeReader(handle, size);
+}
+
 const androidFiles: MobileFiles = {
   native: true,
   async pick() {
@@ -110,13 +176,25 @@ const androidFiles: MobileFiles = {
     return (await SumiFiles.pickFolder()).files;
   },
   async open(ref) {
+    if (isSmbRef(ref)) return openSmb(ref);
     const { handle, size } = await SumiFiles.open({ uri: ref.uri });
     return new NativeReader(handle, size);
   },
   async release(ref) {
+    if (isSmbRef(ref)) return; // SMB 没有持久授权要还，句柄在关闭阅读器时已回收
     await SumiFiles.release({ uri: ref.uri });
   },
   async exists(ref) {
+    if (isSmbRef(ref)) {
+      const t = smbTarget(ref);
+      if (!t) return false;
+      try {
+        await SumiFiles.smbStat(t);
+        return true;
+      } catch {
+        return false;
+      }
+    }
     return (await SumiFiles.exists({ uri: ref.uri })).exists;
   },
   async onOpenFile(cb) {
@@ -142,6 +220,26 @@ const androidFiles: MobileFiles = {
   },
   async setBrightness(value) {
     await SumiFiles.setBrightness({ value }).catch(() => undefined);
+  },
+  async smbList(profile, path) {
+    const { entries } = await SumiFiles.smbList({
+      host: profile.host,
+      port: profile.port,
+      share: profile.share.replace(/^\/+/, ''),
+      path,
+      ...credsOf(profile),
+    });
+    return entries ?? [];
+  },
+  smbSyncProfiles(next) {
+    knownProfiles = next;
+  },
+  async smbDiscover(timeoutMs = 2600) {
+    const { servers } = await SumiFiles.smbDiscover({ timeoutMs });
+    return servers ?? [];
+  },
+  async smbAutoConfig(host, port, domain, user, pass) {
+    return SumiFiles.smbAutoConfig({ host, port, domain, user, pass });
   },
   async onHardwareKey(cb) {
     const h = await SumiFiles.addListener('hardwareKey', cb);
@@ -209,6 +307,16 @@ const webFiles: MobileFiles = {
   async keepScreenOn() {},
   async setVolumeKeys() {},
   async setBrightness() {},
+  async smbList() {
+    throw new Error('浏览器里不支持 SMB，请用 Android 客户端');
+  },
+  smbSyncProfiles() {},
+  async smbDiscover() {
+    return [];
+  },
+  async smbAutoConfig() {
+    throw new Error('浏览器里不支持 SMB，请用 Android 客户端');
+  },
   async onHardwareKey() {
     return () => undefined;
   },

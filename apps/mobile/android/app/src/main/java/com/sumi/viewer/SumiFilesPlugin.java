@@ -193,7 +193,8 @@ public class SumiFilesPlugin extends Plugin {
         for (String d : subdirs) walk(tree, d, out, depth + 1);
     }
 
-    private static boolean isBookName(String name) {
+    /** 这些扩展名当漫画处理（Smb.findBook 也要用，故包内可见） */
+    static boolean isBookName(String name) {
         if (name == null) return false;
         String n = name.toLowerCase(java.util.Locale.ROOT);
         for (String ext : BOOK_EXTENSIONS) {
@@ -294,6 +295,152 @@ public class SumiFilesPlugin extends Plugin {
         Integer h = call.getInt("handle");
         if (h != null) FileHandles.close(h);
         call.resolve();
+    }
+
+
+    // ───────────────────────── SMB ─────────────────────────
+    /** 列 SMB 目录：漫画浏览用，返回目录项 + 是否能连上 */
+    @PluginMethod
+    public void smbList(PluginCall call) {
+        String host = call.getString("host");
+        String share = call.getString("share");
+        if (host == null || host.isEmpty() || share == null || share.isEmpty()) {
+            call.reject("需要主机与共享名");
+            return;
+        }
+        int port = call.getInt("port", 445);
+        String path = call.getString("path", "");
+        String domain = call.getString("domain", "");
+        String user = call.getString("user", "");
+        String pass = call.getString("pass", "");
+        try {
+            java.util.List<Smb.Entry> entries = Smb.list(host, port, share, path, domain, user, pass);
+            JSArray arr = new JSArray();
+            for (Smb.Entry e : entries) {
+                JSObject o = new JSObject();
+                o.put("name", e.name);
+                o.put("dir", e.dir);
+                o.put("size", e.size);
+                o.put("mtime", e.mtime);
+                arr.put(o);
+            }
+            JSObject ret = new JSObject();
+            ret.put("entries", arr);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject(smbMessage(e), "ESMB", e);
+        }
+    }
+
+    /** 打开 SMB 文件 → 句柄（随机读，与本地文件共用同一套 handle 与 /_sumi/read 快通道） */
+    @PluginMethod
+    public void smbOpen(PluginCall call) {
+        String host = call.getString("host");
+        String share = call.getString("share");
+        String path = call.getString("path");
+        if (host == null || share == null || path == null) {
+            call.reject("参数不全");
+            return;
+        }
+        int port = call.getInt("port", 445);
+        String domain = call.getString("domain", "");
+        String user = call.getString("user", "");
+        String pass = call.getString("pass", "");
+        try {
+            int h = Smb.open(host, port, share, path, domain, user, pass);
+            JSObject ret = new JSObject();
+            ret.put("handle", h);
+            ret.put("size", FileHandles.size(h));
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject(smbMessage(e), "ESMB", e);
+        }
+    }
+
+    /** 探测单个文件（导入前校验存在性与大小） */
+    @PluginMethod
+    public void smbStat(PluginCall call) {
+        String host = call.getString("host");
+        String share = call.getString("share");
+        String path = call.getString("path");
+        if (host == null || share == null || path == null) {
+            call.reject("参数不全");
+            return;
+        }
+        try {
+            long size = Smb.stat(host, call.getInt("port", 445), share, path,
+                    call.getString("domain", ""), call.getString("user", ""), call.getString("pass", ""));
+            JSObject ret = new JSObject();
+            ret.put("exists", true);
+            ret.put("size", size);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject(smbMessage(e), "ESMB", e);
+        }
+    }
+
+    /** 局域网里自动找 SMB 服务器（mDNS + NetBIOS 广播） */
+    @PluginMethod
+    public void smbDiscover(PluginCall call) {
+        int timeout = call.getInt("timeoutMs", 3000);
+        try {
+            java.util.List<SmbDiscover.Found> found = SmbDiscover.discover(getContext(), timeout);
+            JSArray arr = new JSArray();
+            for (SmbDiscover.Found f : found) {
+                JSObject o = new JSObject();
+                o.put("name", f.name);
+                o.put("host", f.host);
+                o.put("port", f.port);
+                o.put("source", f.source);
+                arr.put(o);
+            }
+            JSObject ret = new JSObject();
+            ret.put("servers", arr);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject(smbMessage(e), "ESMB", e);
+        }
+    }
+
+    /** 给好凭据后自动配好共享与目录：用户只需要记账号密码 */
+    @PluginMethod
+    public void smbAutoConfig(PluginCall call) {
+        String host = call.getString("host");
+        if (host == null || host.isEmpty()) {
+            call.reject("需要服务器地址");
+            return;
+        }
+        int port = call.getInt("port", 445);
+        String domain = call.getString("domain", "");
+        String user = call.getString("user", "");
+        String pass = call.getString("pass", "");
+        try {
+            Smb.Found f = Smb.autoConfig(host, port, domain, user, pass);
+            JSObject ret = new JSObject();
+            ret.put("share", f.share);
+            ret.put("path", f.path);
+            ret.put("name", f.name);
+            ret.put("size", f.size);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject(smbMessage(e), "ESMB", e);
+        }
+    }
+
+    /** 把常见 SMB 异常翻成能看懂的话 */
+    private static String smbMessage(Exception e) {
+        String m = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+        String lower = m.toLowerCase();
+        if (lower.contains("logon failure") || lower.contains("access denied") || lower.contains("status_logon"))
+            return "用户名或密码不对";
+        if (lower.contains("signature validation"))
+            return "无法和服务器协商加密方式（已尝试兼容模式），请检查服务器设置";
+        if (lower.contains("unknown host") || lower.contains("no route") || lower.contains("timed out")
+                || lower.contains("connection refused") || lower.contains("connect exception"))
+            return "连不上服务器：" + m;
+        if (lower.contains("status_object_name_not_found") || lower.contains("not exist"))
+            return "路径不存在：" + m;
+        return "SMB 错误：" + m;
     }
 
     @PluginMethod

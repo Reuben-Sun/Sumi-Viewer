@@ -1,0 +1,382 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { errText } from './err';
+import { mobileLibrary } from './library';
+import { files } from './platform';
+import {
+  buildSmbUri,
+  joinPath,
+  normalizePath,
+  parentPath,
+  pickBooks,
+  serverLabel,
+  type SmbDiscovered,
+  type SmbEntry,
+  type SmbProfile,
+} from './smb';
+import { profileId, smbProfiles } from './smbStore';
+
+function fmtSize(n: number): string {
+  if (!n) return '';
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 ** 2) return `${(n / 1024).toFixed(0)} KB`;
+  if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(1)} MB`;
+  return `${(n / 1024 ** 3).toFixed(2)} GB`;
+}
+
+type Login = { user: string; pass: string; remember: boolean };
+
+const emptyLogin: Login = { user: '', pass: '', remember: true };
+
+/** 面板的三个界面：发现 → 登录 → 浏览 */
+type View = 'discover' | 'login' | 'browse';
+
+export function SmbSheet({ onClose, onImported }: { onClose: () => void; onImported: (count: number) => void }) {
+  const [view, setView] = useState<View>('discover');
+  const [saved, setSaved] = useState<SmbProfile[]>(smbProfiles.get());
+  const [found, setFound] = useState<SmbDiscovered[]>([]);
+  const [scanning, setScanning] = useState(false);
+  const [host, setHost] = useState<SmbDiscovered | null>(null);
+  const [manual, setManual] = useState('');
+  const [login, setLogin] = useState<Login>(emptyLogin);
+  const [domain, setDomain] = useState('');
+  const [profile, setProfile] = useState<SmbProfile | null>(null);
+  const [path, setPath] = useState('');
+  const [entries, setEntries] = useState<SmbEntry[]>([]);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const alive = useRef(true);
+  useEffect(() => () => void (alive.current = false), []);
+
+  /** 扫描局域网 */
+  const scan = useCallback(async () => {
+    setScanning(true);
+    setError(null);
+    try {
+      const list = await files.smbDiscover(2600);
+      if (!alive.current) return;
+      // 已保存过的排前面，反正用户多半是常去那台
+      const known = new Set(smbProfiles.get().map((p) => `${p.host}:${p.port}`));
+      list.sort((a, b) => Number(known.has(`${b.host}:${b.port}`)) - Number(known.has(`${a.host}:${a.port}`)));
+      setFound(list);
+    } catch (e) {
+      if (alive.current) setError(errText(e));
+    } finally {
+      if (alive.current) setScanning(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void scan();
+  }, [scan]);
+
+  /** 列目录（首次连接、进子目录、返回上级） */
+  const browse = useCallback(async (p: SmbProfile, dir: string) => {
+    setBusy('正在读取目录…');
+    setError(null);
+    try {
+      const list = await files.smbList(p, dir);
+      if (!alive.current) return;
+      setEntries(list);
+      setPath(normalizePath(dir));
+      setSel(new Set());
+      setProfile(p);
+      setView('browse');
+      void smbProfiles.rememberPath(p.id, normalizePath(dir));
+    } catch (e) {
+      if (alive.current) setError(errText(e));
+    } finally {
+      if (alive.current) setBusy(null);
+    }
+  }, []);
+
+  /** 只给账号密码 → 自动探共享 + 目录 → 直接进浏览 */
+  const signIn = async () => {
+    const target = host ?? parseManual(manual);
+    if (!target) {
+      setError('先点一台服务器，或直接输入它的地址');
+      return;
+    }
+    setBusy('正在登录…');
+    setError(null);
+    try {
+      const hit = await files.smbAutoConfig(target.host, target.port, domain.trim(), login.user.trim(), login.pass);
+      const p: SmbProfile = {
+        id: profileId(target.host, target.port, hit.share),
+        host: target.host,
+        port: target.port,
+        share: hit.share,
+        path: '',
+        domain: domain.trim(),
+        user: login.user.trim(),
+        pass: login.remember ? login.pass : '',
+        lastPath: '',
+      };
+      // 本次会话内也要能用（没勾记住密码时凭据只在内存里）
+      files.smbSyncProfiles([...smbProfiles.get().filter((x) => x.id !== p.id), { ...p, pass: login.pass }]);
+      await smbProfiles.add(p);
+      setSaved(smbProfiles.get());
+      await browse(p, '');
+      if (alive.current) setBusy(null);
+    } catch (e) {
+      if (!alive.current) return;
+      setBusy(null);
+      setError(errText(e));
+    }
+  };
+
+  const useSaved = (p: SmbProfile) => {
+    setHost({ name: p.share, host: p.host, port: p.port, source: 'saved' });
+    setDomain(p.domain);
+    setLogin({ user: p.user, pass: p.pass, remember: !!p.pass });
+    setError(null);
+    if (p.pass) {
+      files.smbSyncProfiles([...smbProfiles.get().filter((x) => x.id !== p.id), p]);
+      void browse(p, p.lastPath ?? '');
+    } else {
+      setView('login'); // 没存密码：只补密码
+    }
+  };
+
+  const pickServer = (s: SmbDiscovered) => {
+    setHost(s);
+    setLogin(emptyLogin);
+    setDomain('');
+    setError(null);
+    setView('login');
+  };
+
+  const importSelected = async () => {
+    if (!profile) return;
+    const picked = pickBooks(entries).filter((e) => sel.has(e.name));
+    if (!picked.length) return;
+    setBusy(`正在导入 ${picked.length} 本…`);
+    try {
+      const refs = picked.map((e) => ({
+        uri: buildSmbUri(profile, joinPath(path, e.name)),
+        name: e.name,
+        size: e.size,
+      }));
+      const items = await mobileLibrary.importPicked(refs);
+      onImported(items.filter((i) => !i.error).length);
+      onClose();
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const books = pickBooks(entries);
+  const allSelected = books.length > 0 && books.every((b) => sel.has(b.name));
+  const target = host ?? parseManual(manual);
+
+  const back = () => {
+    setError(null);
+    if (view === 'login' && profile) setView('browse');
+    else if (view === 'login') setView('discover');
+  };
+
+  return (
+    <div className="m-sheet-bg" onClick={onClose}>
+      <div className="m-smb" onClick={(e) => e.stopPropagation()}>
+        <div className="m-smb-head">
+          <div className="m-smb-title">
+            {view === 'discover' ? '附近的 SMB 服务器' : view === 'login' ? target && serverLabel(target) : profile?.share}
+          </div>
+          <button className="m-icon" onClick={onClose} aria-label="关闭">
+            ✕
+          </button>
+        </div>
+
+        {view === 'discover' && (
+          <>
+            <div className="m-smb-list">
+              {saved.length > 0 && (
+                <>
+                  <div className="m-dim">已保存{scanning ? '（正在搜索附近…）' : ''}</div>
+                  {saved.map((p) => (
+                    <button key={p.id} className="m-smb-item" onClick={() => useSaved(p)}>
+                      <span className="m-smb-icon">🔌</span>
+                      <span className="m-smb-name">
+                        {p.user ? `${p.user}@` : ''}
+                        {p.host}
+                        {p.port !== 445 ? `:${p.port}` : ''}/{p.share}
+                      </span>
+                      <span className="m-dim small">{p.pass ? '' : '需密码'}</span>
+                    </button>
+                  ))}
+                </>
+              )}
+
+              <div className="m-dim">{scanning ? '正在搜索附近…' : found.length ? '在局域网里找到' : '没找到，可以手动输入地址'}</div>
+              {found.map((s) => (
+                <button key={`${s.host}:${s.port}`} className="m-smb-item" onClick={() => pickServer(s)}>
+                  <span className="m-smb-icon">🖥</span>
+                  <span className="m-smb-name">{serverLabel(s)}</span>
+                  <span className="m-dim small">{s.source === 'mdns' ? 'Bonjour' : s.source === 'netbios' ? 'NetBIOS' : ''}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="m-smb-row">
+              <input
+                className="m-input"
+                placeholder="或输入地址，如 192.168.1.10"
+                value={manual}
+                onChange={(e) => setManual(e.target.value)}
+                autoCapitalize="off"
+                autoCorrect="off"
+              />
+              <button className="m-btn ghost" onClick={() => void scan()} disabled={scanning}>
+                {scanning ? '…' : '重搜'}
+              </button>
+            </div>
+            {error && <div className="m-smb-error">{error}</div>}
+            <div className="m-smb-actions">
+              <button
+                className="m-btn"
+                onClick={() => {
+                  setHost(null);
+                  setLogin(emptyLogin);
+                  setDomain('');
+                  setError(null);
+                  setView('login');
+                }}
+              >
+                下一步
+              </button>
+            </div>
+          </>
+        )}
+
+        {view === 'login' && (
+          <>
+            <div className="m-smb-row">
+              <input
+                className="m-input"
+                placeholder="用户名（可空 = 匿名）"
+                value={login.user}
+                onChange={(e) => setLogin({ ...login, user: e.target.value })}
+                autoCapitalize="off"
+                autoCorrect="off"
+              />
+            </div>
+            <div className="m-smb-row">
+              <input
+                className="m-input"
+                placeholder="密码"
+                type="password"
+                value={login.pass}
+                onChange={(e) => setLogin({ ...login, pass: e.target.value })}
+              />
+            </div>
+            <label className="m-smb-remember">
+              <input
+                type="checkbox"
+                checked={login.remember}
+                onChange={(e) => setLogin({ ...login, remember: e.target.checked })}
+              />
+              记住密码（保存在应用私有存储里）
+            </label>
+            <details className="m-smb-advanced">
+              <summary>高级（一般不用管）</summary>
+              <div className="m-smb-row">
+                <input
+                  className="m-input"
+                  placeholder="域 / 工作组（可选）"
+                  value={domain}
+                  onChange={(e) => setDomain(e.target.value)}
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                />
+              </div>
+            </details>
+            {error && <div className="m-smb-error">{error}</div>}
+            <div className="m-smb-actions">
+              <button className="m-btn" onClick={() => void signIn()} disabled={!!busy}>
+                {busy ?? '登录'}
+              </button>
+              <button className="m-btn ghost" onClick={back}>
+                {profile ? '返回目录' : '换个服务器'}
+              </button>
+            </div>
+          </>
+        )}
+
+        {view === 'browse' && (
+          <>
+            <div className="m-smb-path">
+              <button className="m-smb-up" onClick={() => profile && void browse(profile, parentPath(path))} disabled={!path || !!busy}>
+                ↑
+              </button>
+              <span className="m-smb-cwd">{path || '/'}</span>
+              <button className="m-icon" title="换账号" onClick={() => setView('login')}>
+                ⚙
+              </button>
+            </div>
+
+            <div className="m-smb-list">
+              {entries.length === 0 && !busy && <div className="m-smb-empty">这个目录是空的</div>}
+              {entries.map((e) => {
+                const isBook = !e.dir && books.some((b) => b.name === e.name);
+                const on = sel.has(e.name);
+                return (
+                  <button
+                    key={e.name}
+                    className={`m-smb-item ${e.dir ? 'dir' : ''} ${on ? 'on' : ''} ${!e.dir && !isBook ? 'dim' : ''}`}
+                    onClick={() => {
+                      if (e.dir) {
+                        if (profile) void browse(profile, joinPath(path, e.name));
+                        return;
+                      }
+                      if (!isBook) return;
+                      setSel((s) => {
+                        const n = new Set(s);
+                        if (n.has(e.name)) n.delete(e.name);
+                        else n.add(e.name);
+                        return n;
+                      });
+                    }}
+                  >
+                    <span className="m-smb-icon">{e.dir ? '📁' : on ? '✓' : '📄'}</span>
+                    <span className="m-smb-name">{e.name}</span>
+                    <span className="m-dim small">{e.dir ? '' : fmtSize(e.size)}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {error && <div className="m-smb-error">{error}</div>}
+
+            <div className="m-smb-actions">
+              <button
+                className="m-btn ghost"
+                onClick={() => setSel(new Set(allSelected ? [] : books.map((b) => b.name)))}
+                disabled={!books.length}
+              >
+                {allSelected ? '取消全选' : `全选书（${books.length}）`}
+              </button>
+              <button className="m-btn" onClick={() => void importSelected()} disabled={!sel.size || !!busy}>
+                {busy ?? (sel.size ? `导入 ${sel.size} 本` : '选择要导入的书')}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** 手动输入：支持 "192.168.1.10"、"nas:1445"、"smb://nas/share" */
+function parseManual(input: string): SmbDiscovered | null {
+  let s = input.trim();
+  if (!s) return null;
+  s = s.replace(/^smb:\/\//i, '');
+  s = s.replace(/\/.*$/, '');
+  if (!s) return null;
+  const port = s.includes(':') && !s.includes(']') ? s.split(':') : [s];
+  const host = (port.length === 2 ? port[0] : s).replace(/^\[|\]$/g, '');
+  const p = port.length === 2 ? Number(port[1]) || 445 : 445;
+  return { name: '', host, port: p, source: 'manual' };
+}

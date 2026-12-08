@@ -4,9 +4,11 @@ import { configurePdf, externalNav, Icon, nextInSeries, openBook, Reader, type B
 import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { App as CapApp } from '@capacitor/app';
 import { brightnessToPercent, percentToBrightness, MIN_BRIGHTNESS_PERCENT } from './brightness';
+import { SmbSheet } from './SmbSheet';
 import { errText } from './err';
 import { files, type BookRef } from './platform';
 import { mobileLibrary, seriesPath, thumbUrl, useMobileLibrary, type MobileItem, type SortKey } from './library';
+import { smbProfiles } from './smbStore';
 
 configurePdf({ workerSrc: pdfWorkerUrl, assetsBase: new URL('./pdfjs/', document.baseURI).toString() });
 
@@ -52,6 +54,7 @@ export function App() {
   const [searching, setSearching] = useState(false);
   const [sheet, setSheet] = useState<MobileItem | null>(null);
   const [brightnessOpen, setBrightnessOpen] = useState(false);
+  const [smbOpen, setSmbOpen] = useState(false);
   const toast = useToast();
   const openedRef = useRef<Opened | null>(null);
   openedRef.current = opened;
@@ -150,6 +153,8 @@ export function App() {
     (async () => {
       await initCore();
       await mobileLibrary.load();
+      await smbProfiles.load();
+      files.smbSyncProfiles(smbProfiles.get());
       const launch = await files.launchFile();
       if (launch) await openRef(launch);
       off = await files.onOpenFile((ref) => void openRef(ref));
@@ -169,6 +174,7 @@ export function App() {
     if (!files.native) return;
     const h = CapApp.addListener('backButton', () => {
       if (openedRef.current) void closeReader();
+      else if (smbOpen) setSmbOpen(false);
       else if (sheet) setSheet(null);
       else if (searching) {
         setSearching(false);
@@ -178,7 +184,7 @@ export function App() {
     return () => {
       void h.then((x) => x.remove());
     };
-  }, [closeReader, sheet, searching]);
+  }, [closeReader, sheet, searching, smbOpen]);
 
   const pick = async (folder = false) => {
     try {
@@ -388,6 +394,18 @@ export function App() {
       </main>
 
       <div className="m-fabs">
+        <button
+          className="m-fab ghost"
+          aria-label="从 SMB 导入"
+          title="从 SMB 导入"
+          onClick={() => setSmbOpen(true)}
+        >
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3" y="4" width="18" height="6" rx="1.5" />
+            <rect x="3" y="14" width="18" height="6" rx="1.5" />
+            <path d="M6.5 7h.01M6.5 17h.01" />
+          </svg>
+        </button>
         <button className="m-fab ghost" aria-label="导入文件夹" title="导入文件夹" onClick={() => void pick(true)}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M3 7.5A1.5 1.5 0 014.5 6h4l2 2.5h7A1.5 1.5 0 0119 10v7.5A1.5 1.5 0 0117.5 19h-13A1.5 1.5 0 013 17.5z" />
@@ -399,6 +417,13 @@ export function App() {
           </svg>
         </button>
       </div>
+
+      {smbOpen && (
+        <SmbSheet
+          onClose={() => setSmbOpen(false)}
+          onImported={(n) => toast.show(n ? `已从 SMB 导入 ${n} 本` : '没有导入成功')}
+        />
+      )}
 
       {sheet && (
         <div className="m-sheet-bg" onClick={() => setSheet(null)}>

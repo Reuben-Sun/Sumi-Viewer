@@ -455,3 +455,171 @@ textarea {
   width: 100%;
   accent-color: var(--accent);
 }
+
+/* ── SMB：服务器配置 + 目录浏览 ── */
+.m-smb {
+  width: min(560px, calc(100% - 24px));
+  max-height: min(78vh, 720px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
+  border-radius: var(--r-xl, 20px);
+  background: var(--surface-raised);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-lg, 0 18px 48px rgba(0, 0, 0, 0.5));
+}
+.m-smb-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.m-smb-title {
+  flex: 1;
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-semibold);
+}
+.m-smb-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  overflow-y: auto;
+}
+.m-smb-row {
+  display: flex;
+  gap: var(--sp-3);
+}
+.m-input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 var(--sp-4);
+  border-radius: var(--r-md);
+  border: 1px solid var(--hairline);
+  background: var(--surface-sunken, var(--canvas));
+  color: var(--fg);
+  font-size: var(--fs-md);
+}
+.m-input.small {
+  flex: 0 0 96px;
+}
+.m-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.m-smb-saved {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+.m-smb-chip {
+  padding: 6px 10px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--fg-secondary);
+  font-size: var(--fs-sm);
+}
+.m-smb-remember {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  font-size: var(--fs-sm);
+  color: var(--fg-secondary);
+}
+.m-smb-error {
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  background: color-mix(in oklab, #ff6b6b 16%, transparent);
+  color: #ff9c9c;
+  font-size: var(--fs-sm);
+  word-break: break-word;
+}
+.m-smb-actions {
+  display: flex;
+  gap: var(--sp-3);
+  margin-top: auto;
+  padding-top: var(--sp-2);
+}
+.m-smb-actions .m-btn {
+  flex: 1;
+}
+.m-smb-path {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  font-size: var(--fs-sm);
+  color: var(--fg-secondary);
+}
+.m-smb-up {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--fg);
+}
+.m-smb-cwd {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.m-smb-list {
+  flex: 1;
+  min-height: 120px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.m-smb-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 10px var(--sp-3);
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--fg);
+  font-size: var(--fs-md);
+  text-align: left;
+}
+.m-smb-item.on {
+  background: color-mix(in oklab, var(--accent) 18%, transparent);
+}
+.m-smb-item.dim {
+  color: var(--fg-muted);
+}
+.m-smb-item:active {
+  background: var(--surface-hover);
+}
+.m-smb-icon {
+  flex: 0 0 22px;
+  text-align: center;
+}
+.m-smb-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m-smb-empty {
+  padding: 24px 0;
+  text-align: center;
+  color: var(--fg-muted);
+  font-size: var(--fs-md);
+}
+
+.m-smb-advanced {
+  font-size: var(--fs-sm);
+  color: var(--fg-secondary);
+}
+.m-smb-advanced summary {
+  padding: var(--sp-2) 0;
+  cursor: pointer;
+}
