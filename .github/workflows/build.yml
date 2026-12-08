@@ -2,8 +2,8 @@ name: build
 
 on:
   push:
+    # tag 推送由 release.yml 负责构建与发布，这里只管日常提交
     branches: [main]
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
 

@@ -1,0 +1,241 @@
+name: release
+
+# 推送 v* tag（用 scripts/release.mjs 生成）→ 构建 macOS / Windows /（已配置签名时）Android → 发布到 GitHub Release。
+# 手动运行（Actions → release → Run workflow）默认只构建不发布，用来在发版前验证流程。
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: '手动运行时是否发布（需当前提交已有 v* tag）'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # 不让 electron-builder 在 CI 里自动发布（发布由最后的 publish job 统一完成）
+  EB_FLAGS: --publish never
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+      publish: ${{ steps.v.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - id: v
+        name: 版本号与 tag 一致性
+        shell: bash
+        run: |
+          version=$(node -p "require('./apps/desktop/package.json').version")
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            tag="$GITHUB_REF_NAME"
+            publish=true
+          else
+            tag=$(git tag --points-at HEAD | grep '^v' | head -1 || true)
+            publish=${{ inputs.publish == true }}
+          fi
+          if [[ -n "$tag" && "$tag" != "v$version" ]]; then
+            echo "::error::tag $tag 与 apps/desktop/package.json 的版本 $version 不一致。请用 node scripts/release.mjs <版本> 发版"
+            exit 1
+          fi
+          if [[ "$publish" == "true" && -z "$tag" ]]; then
+            echo "::error::要发布但当前提交没有 v* tag"
+            exit 1
+          fi
+          [[ "$version" == *-* ]] && pre=true || pre=false
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=${tag:-v$version}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$pre" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "版本 $version · tag ${tag:-（无）} · 预发布 $pre · 发布 $publish"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  mac:
+    needs: verify
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      # Quick Look 扩展是通用二进制，两个 Rust 目标都要
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: 'aarch64-apple-darwin,x86_64-apple-darwin' }
+      - run: npm ci
+      # 构建 .app（两种架构）→ 嵌入 Quick Look 扩展 → DMG → 挂载逐项校验
+      - run: node scripts/package-mac.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-mac
+          path: apps/desktop/release/*.dmg
+          if-no-files-found: error
+
+  windows:
+    needs: verify
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: 'x86_64-pc-windows-msvc,aarch64-pc-windows-msvc' }
+      - run: npm ci
+      # 缩略图 / 预览扩展：两个架构的 DLL 都要（安装器按本机 CPU 选择）
+      - name: build shell extension
+        working-directory: packages/shell-ext/crate
+        run: |
+          cargo build --release --target x86_64-pc-windows-msvc
+          cargo build --release --target aarch64-pc-windows-msvc
+          New-Item -ItemType Directory -Force ../../../apps/desktop/shell-ext | Out-Null
+          Copy-Item target/x86_64-pc-windows-msvc/release/mcomic_shell.dll ../../../apps/desktop/shell-ext/mcomic_shell-x64.dll
+          Copy-Item target/aarch64-pc-windows-msvc/release/mcomic_shell.dll ../../../apps/desktop/shell-ext/mcomic_shell-arm64.dll
+      - run: npm run build -w @sumi/desktop
+      # 生产签名：配置 CSC_LINK / CSC_KEY_PASSWORD（EV 证书）后 electron-builder 会自动签名
+      - name: 打安装包（x64 + arm64）
+        working-directory: apps/desktop
+        run: npx electron-builder --win nsis --x64 --arm64 --config electron-builder.yml ${{ env.EB_FLAGS }}
+      - name: 检查产物
+        shell: bash
+        run: |
+          v=${{ needs.verify.outputs.version }}
+          for a in x64 arm64; do
+            f="apps/desktop/release/SumiViewer-Setup-$v-$a.exe"
+            [[ -f "$f" ]] || { echo "::error::缺少 $f"; exit 1; }
+            echo "$f $(stat -c %s "$f") B"
+          done
+          ls apps/desktop/release/win-unpacked/resources/shell-ext apps/desktop/release/win-arm64-unpacked/resources/shell-ext
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: apps/desktop/release/*.exe
+          if-no-files-found: error
+
+  android:
+    needs: verify
+    runs-on: ubuntu-latest
+    env:
+      # Settings → Secrets and variables → Actions 里配置；未配置时只构建不发布（见 docs）
+      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-37.0'
+      - run: npm ci
+      - name: 写入签名配置
+        id: sign
+        shell: bash
+        run: |
+          if [[ -n "$KEYSTORE_B64" && -n "$KEYSTORE_PASSWORD" && -n "$KEY_ALIAS" ]]; then
+            echo "$KEYSTORE_B64" | base64 -d > apps/mobile/android/sumi-release.jks
+            {
+              echo "storeFile=sumi-release.jks"
+              echo "storePassword=$KEYSTORE_PASSWORD"
+              echo "keyAlias=$KEY_ALIAS"
+              echo "keyPassword=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+            } > apps/mobile/android/keystore.properties
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::未配置安卓签名 Secrets：只构建调试版 APK，不发布到 Release（调试签名每次不同，用户无法覆盖升级）"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: 构建签名版 APK
+        if: steps.sign.outputs.signed == 'true'
+        run: |
+          npm run android:release -w @sumi/mobile
+          mkdir -p dist
+          cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk "dist/SumiViewer-${{ needs.verify.outputs.version }}-android.apk"
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs dist/*.apk | head -3
+      - name: 构建调试版 APK（仅存档）
+        if: steps.sign.outputs.signed != 'true'
+        run: npm run build:android
+      - uses: actions/upload-artifact@v4
+        if: steps.sign.outputs.signed == 'true'
+        with:
+          name: release-android
+          path: dist/*.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: steps.sign.outputs.signed != 'true'
+        with:
+          name: android-debug-not-released
+          path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
+      - name: 清理签名文件
+        if: always()
+        run: rm -f apps/mobile/android/sumi-release.jks apps/mobile/android/keystore.properties
+
+  publish:
+    needs: [verify, mac, windows, android]
+    if: needs.verify.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.verify.outputs.tag }}
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      - name: 校验和
+        working-directory: dist
+        run: |
+          ls -la
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: 发布说明
+        shell: bash
+        run: |
+          prev=$(git describe --tags --abbrev=0 --match 'v*' "$TAG^" 2>/dev/null || true)
+          {
+            sed "s/{{VERSION}}/$VERSION/g" .github/release-template.md
+            echo
+            echo "## 更新内容"
+            echo
+            if [[ -n "$prev" ]]; then
+              git log --no-merges --format='- %s' "$prev..$TAG" | grep -v '^- release: '
+              echo
+              echo "完整对比：https://github.com/${{ github.repository }}/compare/$prev...$TAG"
+            else
+              git log --no-merges --format='- %s' "$TAG" | grep -v '^- release: ' | head -30
+            fi
+          } > notes.md
+          cat notes.md
+      - name: 创建或更新 Release
+        shell: bash
+        run: |
+          pre=""
+          [[ "${{ needs.verify.outputs.prerelease }}" == "true" ]] && pre="--prerelease"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # 重跑时覆盖同名附件，不动已有的说明
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "Sumi Viewer $VERSION" --notes-file notes.md --verify-tag $pre
+          fi
+          gh release view "$TAG" --json url,assets --jq '.url, (.assets[] | "  \(.name) \(.size)")'
