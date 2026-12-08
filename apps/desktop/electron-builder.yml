@@ -11,11 +11,6 @@ files:
   - package.json
   - '!**/*.map'
 asar: true
-# Windows Shell 扩展 DLL 不能放进 asar（Explorer 直接从磁盘加载）
-extraResources:
-  - from: shell-ext
-    to: shell-ext
-    filter: ['*.dll']
 electronVersion: 45.6.1
 npmRebuild: false
 nodeGypRebuild: false
@@ -37,6 +32,11 @@ fileAssociations:
     role: Viewer
 win:
   icon: build/icon.ico
+  # Windows Shell 扩展 DLL 不能放进 asar（Explorer 直接从磁盘加载）；只随 Windows 包分发
+  extraResources:
+    - from: shell-ext
+      to: shell-ext
+      filter: ['*.dll']
   target:
     - target: nsis
       arch: [x64, arm64]
@@ -54,6 +54,9 @@ nsis:
   language: '2052'
   # 注册缩略图/预览/属性处理器（HKCU 每用户，无需管理员），卸载时清理
   include: build/installer.nsh
+dmg:
+  artifactName: SumiViewer-${version}-mac-${arch}.${ext}
+  title: Sumi Viewer ${version}
 mac:
   icon: build/icon.icns
   category: public.app-category.graphics-design
