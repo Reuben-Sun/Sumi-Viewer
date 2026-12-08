@@ -32,11 +32,30 @@ const outDir = join(root, 'apps/desktop/release/quicklook');
 const APPEX_NAME = 'SumiThumbnail.appex';
 const HOST_NAME = 'Sumi Viewer.app';
 const BUNDLE_ID_APP = 'com.sumi.viewer';
+/**
+ * 签名身份：
+ *   -（默认）ad-hoc：本机能用，分发给别人会被 Gatekeeper 拦
+ *   "Developer ID Application: XXX (TEAMID)"：可分发 + 可公证
+ *   "Apple Development: XXX (TEAMID)"：本机开发够用，不能正式分发、一年过期
+ * 也可用环境变量 SUMI_SIGN_IDENTITY 指定。
+ */
+const identity = String(flag('--identity') ?? process.env.SUMI_SIGN_IDENTITY ?? '-');
+const isAdhoc = identity === '-';
 const BUNDLE_ID_EXT = 'com.sumi.viewer.thumbnails';
 const MIN_MACOS = '11.0';
 
 const run = (cmd, cmdArgs, opts = {}) =>
   execFileSync(cmd, cmdArgs, { stdio: 'inherit', ...opts });
+
+/** 统一签名：真身份一律带 hardened runtime + 时间戳（公证的硬性要求） */
+function sign(target, entitlements) {
+  const a = ['--force', '--sign', identity];
+  if (isAdhoc) a.push('--timestamp=none');
+  else a.push('--options', 'runtime', '--timestamp');
+  if (entitlements) a.push('--entitlements', entitlements);
+  a.push(target);
+  run('codesign', a);
+}
 
 const TARGETS = [
   { triple: 'aarch64-apple-darwin', arch: 'arm64' },
@@ -154,7 +173,7 @@ function writeManifests(appex) {
 </plist>
 `,
   );
-  run('codesign', ['--force', '--sign', '-', '--entitlements', ent, '--timestamp=none', appex]);
+  sign(appex, ent);
   return ent;
 }
 
@@ -217,7 +236,7 @@ function buildHostApp(appex) {
 
   rmSync(join(plugins, APPEX_NAME), { recursive: true, force: true });
   cpSync(appex, join(plugins, APPEX_NAME), { recursive: true });
-  run('codesign', ['--force', '--sign', '-', '--timestamp=none', app]);
+  sign(app);
   return join(plugins, APPEX_NAME);
 }
 
@@ -307,13 +326,16 @@ if (embed && typeof embed === 'string') {
   mkdirSync(dirname(target), { recursive: true });
   rmSync(target, { recursive: true, force: true });
   cpSync(appex, target, { recursive: true });
-  run('codesign', ['--force', '--sign', '-', '--timestamp=none', resolve(embed)]);
+  // 目标 app 里还有 Electron 的框架与 Helper，它们由 electron-builder（CSC_*）签过；
+  // 这里只重签外层，不能加 --deep（会把已签好的嵌套代码改坏）。
+  sign(resolve(embed));
   console.log(`[quicklook] 已嵌入：${target}`);
 } else {
   buildHostApp(appex);
   console.log(`[quicklook] 宿主：${join(outDir, HOST_NAME)}`);
 }
 
+console.log(`[quicklook] 签名身份：${isAdhoc ? 'ad-hoc（仅本机可用）' : identity}`);
 if (flag('--register')) register();
 const tf = flag('--test');
 if (tf && typeof tf === 'string') test(tf);

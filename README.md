@@ -143,6 +143,46 @@ npm run build:quicklook -- --embed "apps/desktop/release/mac/Sumi Viewer.app"
 - 扩展是沙箱的（`com.apple.security.app-sandbox`），只能读系统交给它的那个文件。
 - 换过扩展二进制后要重启 `quicklookd`，脚本在 `--register` 里已经做了。
 
+#### 签名：ad-hoc / Apple Development / Developer ID
+
+| 身份 | 能做什么 | 怎么来 |
+|---|---|---|
+| `-`（ad-hoc，默认） | 本机能用；发给别人 Gatekeeper 直接拦，扩展也可能不加载 | 无需配置 |
+| `Apple Development` | 本机开发更"正式"（钥匙串里有私钥就能签），仍**不能分发**，证书一年过期 | Xcode 登录 Apple ID 后自动生成（免费账号即可） |
+| `Developer ID Application` | 可分发 + 可公证，用户装完不再需要"右键 → 打开" | **需要付费 Apple Developer Program**，在 Xcode → Settings → Accounts → Manage Certificates → `+` → Developer ID Application |
+
+先看本机有什么：
+
+```bash
+security find-identity -v -p codesigning
+# 1) ... "Apple Development: 你的名字 (TEAMID)"   ← 只有这个就配不出 Developer ID
+```
+
+用现成身份签扩展 + 打 DMG：
+
+```bash
+export ID="Apple Development: 你的名字 (TEAMID)"        # 或 Developer ID Application: ...
+npm run package:mac -- --arch arm64 --identity "$ID"
+```
+
+要正式分发（Developer ID + 公证）：
+
+```bash
+# 1) 公证凭据一次性存进钥匙串（应用专用密码，不是 Apple ID 密码）
+xcrun notarytool store-credentials sumi \
+  --apple-id you@example.com --team-id TEAMID --password <app-specific-password>
+
+# 2) 让 electron-builder 用同一身份签主包与 Electron 框架（它会带 JIT 等 entitlements）
+export CSC_NAME="Developer ID Application: 你的名字 (TEAMID)"
+
+# 3) 打 DMG → 提交公证 → 装订票据
+npm run package:mac -- --identity "$CSC_NAME" --notarize --notary-profile sumi
+```
+
+`--notarize` 会先检查身份：没有 Developer ID 证书时立即退出，不会白打一遍包。
+CI 想启用同样需要：证书导出成 `.p12` 存 `CSC_LINK`（base64）或 `CSC_NAME` + 证书导入步骤，
+外加公证凭据（`NOTARY_PROFILE` 指向预先存好的钥匙串 profile，或 App Store Connect API Key）。
+
 ## 发版
 
 推送 `v*` tag 后，GitHub Actions（`.github/workflows/release.yml`）会自动构建并发布到 Release，不用再手动上传：
@@ -186,7 +226,7 @@ npm run release -- 0.2.0 --push      # 改版本号 → 提交 → 打 tag → �
 | 阅读亮度 | Android `WindowManager.LayoutParams.screenBrightness`（-1 跟随系统，0.05~1 固定），退出阅读器还原；UI 百分比下限 10% 防止拖到全黑 |
 | 导入文件夹 | SAF `ACTION_OPEN_DOCUMENT_TREE` + `DocumentsContract` 递归扫描（深度 3），绕开 vivo 等选择器不列未知扩展名（`.mcomic`）的问题，也支持一次导入整个合集 |
 | 标签写回 | 「写回文件」：MCOMIC 写 `meta.tags`（快存，只追加）；CBZ/PDF 写同目录 `<文件>.sumi.json`（不动原文件）。索引时若库条目丢失，用随行 JSON 把标签找回来 |
-| macOS 缩略图 | Swift `QLThumbnailProvider`（`apps/desktop/macos/quicklook/`）+ Rust 静态库（`packages/shell-ext` 的 `mcomic_cover_bytes`）；手写 Info.plist / entitlements，`scripts/build-quicklook.mjs` 一条命令构建签名注册 |
+| macOS 缩略图 | Swift `QLThumbnailProvider`（`apps/desktop/macos/quicklook/`）+ Rust 静态库（`packages/shell-ext` 的 `mcomic_cover_bytes`）；手写 Info.plist / entitlements，`scripts/build-quicklook.mjs` 一条命令构建签名注册；`--identity` 可换 Apple Development / Developer ID，真身份自动带 hardened runtime + 时间戳 |
 | 压缩包自动转换 | 拖入 / 打开的 `.cbz`、`.zip` 默认按当前编码设置转码（默认 WebP q92，黑白与无损择小）写成 `原名.mcomic`，原包不动；多个压缩包各转一本；`Shift` 拖入则跳过转换，直接当书入库 |
 
 ## 后续

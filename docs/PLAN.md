@@ -74,6 +74,7 @@ apps/
 
 ### 后续（不在本轮）
 - iPadOS（`cap add ios`）、macOS Quick Look **预览**扩展（空格预览封面 + 前 N 页）与 Spotlight 元数据导入器
-- macOS 分发：Developer ID 签名 + 公证（否则系统不加载扩展）
+- macOS 分发：`--identity` / `--notarize` 已接通（真身份自动 hardened runtime + 时间戳，公证前校验证书类型）；
+  只差 Developer ID Application 证书（需付费开发者计划）
 - 加密（AEAD）、Trailer（SHA-256）、ThumbnailCache 块、SAF DocumentsProvider、多版本历史环
 - Android：书签分组 / 阅读统计 / 目录（MCOMIC v2）/ 双栏横屏时的左右手翻页区可调
