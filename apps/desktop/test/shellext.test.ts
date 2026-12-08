@@ -62,6 +62,17 @@ describe('Shell 扩展注册表计划', () => {
     for (const clsid of Object.values(SHELLEXT_CLSIDS)) expect(un).toContain(clsid);
   });
 
+  it('NSIS 按本机 CPU 选 DLL（ARM64 不能装 x64 DLL）', () => {
+    const nsh = readFileSync(join(__dirname, '../build/installer.nsh'), 'utf8');
+    const code = nsh
+      .split('\n')
+      .map((l) => l.replace(/;.*$/, ''))
+      .join('\n');
+    // RunningX64 在 32 位安装器里等价于 IsWow64，ARM64 上也为真
+    expect(code).not.toMatch(/\$\{RunningX64\}/);
+    expect(code).toMatch(/\$\{IsNativeARM64\}[\s\S]*mcomic_shell-arm64\.dll[\s\S]*\$\{Else\}[\s\S]*mcomic_shell-x64\.dll/);
+  });
+
   it('electron-builder 把 DLL 作为 extraResources 且不进 asar', () => {
     const yml = readFileSync(join(__dirname, '../electron-builder.yml'), 'utf8');
     expect(yml).toMatch(/extraResources:[\s\S]*from: shell-ext[\s\S]*to: shell-ext/);

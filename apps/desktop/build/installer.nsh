@@ -3,11 +3,13 @@
 ; 设计文档 §7.2：Explorer 通过 ShellEx 接口 GUID 找到 CLSID，再由 CLSID 找到 DLL。
 
 !macro customInstall
-  ; 按安装包的架构选择 DLL（x64 / arm64）
-  ${If} ${RunningX64}
-    StrCpy $0 "$INSTDIR\resources\shell-ext\mcomic_shell-x64.dll"
-  ${Else}
+  ; 按本机 CPU 选择 DLL：资源管理器是原生进程，只能加载同架构的 DLL。
+  ; 注意不能用 ${RunningX64}：安装器本身是 32 位，它等价于“是否在 WoW64 下运行”，
+  ; 在 ARM64 Windows 上同样为真，会给 ARM 机器装上 x64 DLL（加载失败、没有缩略图）。
+  ${If} ${IsNativeARM64}
     StrCpy $0 "$INSTDIR\resources\shell-ext\mcomic_shell-arm64.dll"
+  ${Else}
+    StrCpy $0 "$INSTDIR\resources\shell-ext\mcomic_shell-x64.dll"
   ${EndIf}
   ${IfNot} ${FileExists} "$0"
     StrCpy $0 "$INSTDIR\resources\shell-ext\mcomic_shell-x64.dll"
