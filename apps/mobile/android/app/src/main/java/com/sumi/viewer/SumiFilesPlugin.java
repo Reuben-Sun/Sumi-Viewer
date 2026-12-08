@@ -488,6 +488,41 @@ public class SumiFilesPlugin extends Plugin {
     }
 
     /**
+     * 触感反馈（长按、删除等）。
+     *
+     * 走原生 Vibrator 而不是 navigator.vibrate：后者依赖 WebView 的震动通道，
+     * 权限缺失或机型定制时会静默失败；这里用系统预置的 CLICK 效果，比裸震动更像"按到了"。
+     */
+    @PluginMethod
+    public void haptic(PluginCall call) {
+        String kind = call.getString("kind", "light");
+        try {
+            android.os.Vibrator v = null;
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                android.os.VibratorManager vm = (android.os.VibratorManager) getContext().getSystemService(android.content.Context.VIBRATOR_MANAGER_SERVICE);
+                if (vm != null) v = vm.getDefaultVibrator();
+            } else {
+                v = (android.os.Vibrator) getContext().getSystemService(android.content.Context.VIBRATOR_SERVICE);
+            }
+            if (v == null || !v.hasVibrator()) {
+                call.resolve();
+                return;
+            }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                int effect = "medium".equals(kind)
+                        ? android.os.VibrationEffect.EFFECT_HEAVY_CLICK
+                        : android.os.VibrationEffect.EFFECT_CLICK;
+                v.vibrate(android.os.VibrationEffect.createPredefined(effect));
+            } else {
+                v.vibrate(android.os.VibrationEffect.createOneShot("medium".equals(kind) ? 24 : 12, android.os.VibrationEffect.DEFAULT_AMPLITUDE));
+            }
+        } catch (Exception e) {
+            // 没权限或机型不支持：别让触感影响主流程
+        }
+        call.resolve();
+    }
+
+    /**
      * 系统当前是不是深色。WebView 的 prefers-color-scheme 在系统切换后会滞后
      * 甚至一直返回旧值，所以要一个权威回答去问 uiMode。
      */

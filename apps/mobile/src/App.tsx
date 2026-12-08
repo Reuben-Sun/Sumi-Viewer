@@ -344,7 +344,7 @@ export function App() {
     pressEnd();
     longPress.current = window.setTimeout(() => {
       longPress.current = null;
-      navigator.vibrate?.(15);
+      void files.haptic('light');
       const r = el.getBoundingClientRect();
       setPop({ item: it, x: r.left, y: r.top, w: r.width });
     }, 450);

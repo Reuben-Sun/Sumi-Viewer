@@ -44,6 +44,8 @@ export interface MobileFiles {
   pruneCopies(keep: string[]): Promise<{ bytes: number; count: number }>;
   /** 系统是否深色（权威来源，WebView 的媒体查询会失真） */
   systemDark(): Promise<boolean>;
+  /** 触感反馈（长按等） */
+  haptic(kind?: 'light' | 'medium'): Promise<void>;
 }
 
 // ───────────────────────── Android 原生插件 ─────────────────────────
@@ -88,6 +90,7 @@ interface SumiFilesPlugin {
   localUsage(): Promise<{ booksBytes: number; booksCount: number }>;
   pruneCopies(o: { keep: string[] }): Promise<{ bytes: number; count: number }>;
   systemTheme(): Promise<{ dark: boolean }>;
+  haptic(o: { kind?: string }): Promise<void>;
   smbDownload(o: {
     host: string;
     port: number;
@@ -271,6 +274,9 @@ const androidFiles: MobileFiles = {
   async systemDark() {
     return (await SumiFiles.systemTheme()).dark;
   },
+  async haptic(kind = 'light') {
+    await SumiFiles.haptic({ kind }).catch(() => undefined);
+  },
   async smbDownload(profile, path, name) {
     const r = await SumiFiles.smbDownload({
       host: profile.host,
@@ -369,6 +375,13 @@ const webFiles: MobileFiles = {
   },
   async systemDark() {
     return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true;
+  },
+  async haptic(kind = 'light') {
+    try {
+      navigator.vibrate?.(kind === 'medium' ? 24 : 12);
+    } catch {
+      /* 浏览器不支持就算了 */
+    }
   },
   async onHardwareKey() {
     return () => undefined;

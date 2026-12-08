@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cooldownMs, createLock, isValidPattern, MIN_POINTS, normalizePattern, verifyLock, type LockRecord } from './lock';
 import { lockStore } from './lockStore';
+import { files } from './platform';
 
 /**
  * 九点位置（百分比），画线用。
@@ -151,11 +152,7 @@ export function LockScreen({ mode, onCancel }: { mode: Mode; onCancel?: () => vo
       setPath([]);
       const wait = cooldownMs(n);
       if (wait) setCoolUntil(Date.now() + wait);
-      try {
-        navigator.vibrate?.(40);
-      } catch {
-        /* 不支持震动就算了 */
-      }
+      void files.haptic('medium');
       return;
     }
     // 成功：清屏再回调
