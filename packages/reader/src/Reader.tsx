@@ -48,7 +48,25 @@ export interface ReaderProps {
   onToggleFullscreen?: () => void;
   /** UI 显隐变化（移动端联动系统栏） */
   onUiVisibleChange?: (v: boolean) => void;
+  /**
+   * 同系列的下一卷。读到最后一页再翻页时出现“读完了 · 下一卷”卡片，
+   * 再翻一次（或点按钮）才打开——两步确认，避免连按翻页冲进下一本。
+   */
+  nextBook?: NextBook;
 }
+
+export interface NextBook {
+  title: string;
+  /** 如“第 2 卷 · 海边的夏天” */
+  subtitle?: string;
+  /** 封面图地址（可选） */
+  cover?: string | null;
+  open: () => void;
+}
+
+type EdgeState = { kind: 'start' | 'end'; at: number } | null;
+/** 边界提示自动消失的时长；带“下一卷”的卡片不自动消失 */
+const EDGE_HINT_MS = 1600;
 
 const DEFAULT_ASPECT = 1.414;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -129,7 +147,56 @@ function PageImage({ cache, index, target, style }: { cache: PageCache; index: n
         <div className="sumi-spinner" />
       </div>
     );
-  return <img className="sumi-page" src={state.url} style={style} draggable={false} decoding="async" alt="" />;
+  // 已预解码的页同步绘制：与旧页在同一帧替换，避免中间闪一帧底色
+  return (
+    <img
+      className="sumi-page"
+      src={state.url}
+      style={style}
+      draggable={false}
+      decoding={state.decoded ? 'sync' : 'async'}
+      alt=""
+    />
+  );
+}
+
+// ───────────────────────── 双缓冲 ─────────────────────────
+/** 新页还没加载好时继续显示旧页，超过这个时长才切过去显示加载态（让用户知道在加载） */
+const SETTLE_TIMEOUT_MS = 250;
+
+/**
+ * 跳页（拖进度条、点书签）时，目标页通常不在预取范围内。
+ * 直接切换会让旧页立刻消失、闪出加载转圈；这里改为：
+ *  - 目标页都已解码 → 同一帧直接切换（常规翻页走这条，零延迟）
+ *  - 否则先继续显示旧页，目标页解码好立即切换；超过 SETTLE_TIMEOUT_MS 仍未好才切过去显示加载态
+ * 页码与进度条由外层按“请求的页”即时更新，所以操作反馈不受影响。
+ */
+function useSettledSpread(cache: PageCache, spread: number[], key: number, target: number) {
+  const [shown, setShown] = useState({ spread, key });
+  const latest = useRef(key);
+  useLayoutEffect(() => {
+    latest.current = key;
+    if (key === shown.key) return;
+    if (spread.every((i) => cache.peek(i)?.decoded)) {
+      setShown({ spread, key });
+      return;
+    }
+    let done = false;
+    const commit = () => {
+      if (done || latest.current !== key) return;
+      done = true;
+      setShown({ spread, key });
+    };
+    void Promise.all(spread.map((i) => cache.get(i, target).catch(() => undefined))).then(commit);
+    const t = window.setTimeout(commit, SETTLE_TIMEOUT_MS);
+    return () => {
+      done = true;
+      clearTimeout(t);
+    };
+    // spread 由 key 唯一确定
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, cache, target]);
+  return shown;
 }
 
 // ───────────────────────── 翻页视图 ─────────────────────────
@@ -658,19 +725,28 @@ export function Reader(props: ReaderProps) {
     return k < 0 ? 0 : k;
   }, [spreads, page]);
 
+  /** 取页时的目标像素宽度（PDF 按它决定栅格化分辨率）；预取与双缓冲共用，避免同一页按两种分辨率各渲染一次 */
+  const loadTarget = useMemo(() => {
+    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    const per = mode === 'double' ? RW / 2 : RW;
+    return Math.round(Math.min(per, (RH / DEFAULT_ASPECT) * 1.5) * dpr);
+  }, [mode, RW, RH]);
+
+  const requestedSpread = spreads[spreadIdx] ?? [0];
+  const requestedKey = spreadIdx * 100000 + (spreads[spreadIdx]?.[0] ?? 0);
+  const shown = useSettledSpread(cache, requestedSpread, requestedKey, loadTarget);
+
   // 预取 + 固定
   useEffect(() => {
     if (mode === 'scroll' || !RW) return;
     const want = [spreadIdx, spreadIdx + 1, spreadIdx - 1, spreadIdx + 2].filter((k) => k >= 0 && k < spreads.length);
     const pages = want.flatMap((k) => spreads[k]);
     cache.pinned = new Set(pages);
-    const dpr = window.devicePixelRatio || 1;
-    const per = mode === 'double' ? RW / 2 : RW;
     const t = window.setTimeout(() => {
-      for (const p of pages) cache.get(p, Math.round(Math.min(per, (RH / DEFAULT_ASPECT) * 1.5) * dpr)).catch(() => undefined);
+      for (const p of pages) cache.get(p, loadTarget).catch(() => undefined);
     }, 50);
     return () => clearTimeout(t);
-  }, [cache, spreads, spreadIdx, mode, RW, RH]);
+  }, [cache, spreads, spreadIdx, mode, RW, loadTarget]);
 
   // 进度回调（防抖）
   useEffect(() => {
@@ -679,18 +755,45 @@ export function Reader(props: ReaderProps) {
     return () => clearTimeout(t);
   }, [page, n, source, onProgress]);
 
+  const [edge, setEdge] = useState<EdgeState>(null);
+  const edgeRef = useRef<EdgeState>(null);
+  edgeRef.current = edge;
+  const nextBookRef = useRef(props.nextBook);
+  nextBookRef.current = props.nextBook;
+
   const navigate = useCallback(
     (delta: number) => {
       const k = clamp(spreadIdx + delta, 0, spreads.length - 1);
-      if (k === spreadIdx) return;
+      if (k === spreadIdx) {
+        if (!spreads.length) return;
+        const kind = delta > 0 ? 'end' : 'start';
+        // 末页卡片已展开时再往后翻 → 打开下一卷（第二步）
+        if (kind === 'end' && edgeRef.current?.kind === 'end' && nextBookRef.current) {
+          setEdge(null);
+          nextBookRef.current.open();
+          return;
+        }
+        setEdge({ kind, at: Date.now() });
+        return;
+      }
+      setEdge(null);
       setEnterFromEnd(delta < 0);
       setPageState(spreads[k][0]);
     },
     [spreadIdx, spreads],
   );
 
+  // 普通边界提示自动消失；“下一卷”卡片保留到用户翻回去或关掉
+  useEffect(() => {
+    if (!edge) return;
+    if (edge.kind === 'end' && props.nextBook) return;
+    const t = window.setTimeout(() => setEdge((e) => (e === edge ? null : e)), EDGE_HINT_MS);
+    return () => clearTimeout(t);
+  }, [edge, props.nextBook]);
+
   const jumpTo = useCallback(
     (p: number) => {
+      setEdge(null);
       setEnterFromEnd(false);
       setPageState(clamp(p, 0, n - 1));
       setJumpKey((k) => k + 1);
@@ -727,7 +830,8 @@ export function Reader(props: ReaderProps) {
         return;
       }
       if (k === 'Escape') {
-        if (document.fullscreenElement) void document.exitFullscreen();
+        if (edgeRef.current) setEdge(null);
+        else if (document.fullscreenElement) void document.exitFullscreen();
         else onClose?.();
         e.preventDefault();
         return;
@@ -816,8 +920,8 @@ export function Reader(props: ReaderProps) {
         <PagedView
           source={source}
           cache={cache}
-          spread={spreads[spreadIdx] ?? [0]}
-          spreadKey={spreadIdx * 100000 + (spreads[spreadIdx]?.[0] ?? 0)}
+          spread={shown.spread}
+          spreadKey={shown.key}
           rtl={rtl}
           fit={settings.fit}
           navigate={navigate}
@@ -894,6 +998,42 @@ export function Reader(props: ReaderProps) {
           )}
         </div>
       </div>
+
+      {edge && (edge.kind === 'start' || !props.nextBook) && (
+        <div className="sumi-edge-hint" role="status" key={edge.at}>
+          {edge.kind === 'end' ? '已经是最后一页' : '已经是第一页'}
+        </div>
+      )}
+      {edge?.kind === 'end' && props.nextBook && (
+        <div className="sumi-next" role="dialog" aria-label="下一卷" onPointerDown={(e) => e.stopPropagation()}>
+          {props.nextBook.cover ? (
+            <img className="sumi-next-cover" src={props.nextBook.cover} alt="" draggable={false} />
+          ) : (
+            <div className="sumi-next-cover sumi-next-cover-ph" />
+          )}
+          <div className="sumi-next-body">
+            <div className="sumi-next-eyebrow">读完了 · 下一卷</div>
+            <div className="sumi-next-title" title={props.nextBook.title}>
+              {props.nextBook.title}
+            </div>
+            {props.nextBook.subtitle && <div className="sumi-next-sub">{props.nextBook.subtitle}</div>}
+          </div>
+          <div className="sumi-next-actions">
+            <button
+              className="sumi-next-go"
+              onClick={() => {
+                setEdge(null);
+                props.nextBook?.open();
+              }}
+            >
+              继续阅读
+            </button>
+            <button className="sumi-next-dismiss" title="关闭 (Esc)" onClick={() => setEdge(null)}>
+              ×
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="sumi-bottombar" onPointerDown={(e) => e.stopPropagation()}>
         {jumpOpen ? (

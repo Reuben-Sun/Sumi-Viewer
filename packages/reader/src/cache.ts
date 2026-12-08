@@ -7,12 +7,33 @@ export interface CachedPage {
   bytes: number;
   /** 渲染时使用的目标宽度（PDF 重渲染判断） */
   target: number;
+  /** 已解码完成：新插入的 <img> 可以当帧画出，不会闪一下空白 */
+  decoded: boolean;
 }
 
 interface Slot {
   promise: Promise<CachedPage>;
   value?: CachedPage;
   target: number;
+  /** 持有已解码的图像，让浏览器的解码缓存保留这张位图；淘汰时释放 */
+  holder?: HTMLImageElement;
+}
+
+/**
+ * 预解码：在解码线程把位图解出来（不阻塞主线程）。
+ * 非浏览器环境（单测）或解码失败时直接放行——由 <img> 自己解码兜底。
+ */
+async function predecode(url: string): Promise<HTMLImageElement | undefined> {
+  if (typeof Image === 'undefined') return undefined;
+  const im = new Image();
+  im.decoding = 'async';
+  im.src = url;
+  try {
+    await im.decode();
+    return im;
+  } catch {
+    return undefined;
+  }
 }
 
 /** 页面 LRU：按 Blob 字节数限额，固定（可见）页不淘汰 */
@@ -39,8 +60,18 @@ export class PageCache {
     }
     const slot: Slot = { target, promise: null as unknown as Promise<CachedPage> };
     slot.promise = this.source.loadPage(i, { targetWidth: target }).then(
-      (p) => {
-        const v: CachedPage = { url: URL.createObjectURL(p.blob), width: p.width, height: p.height, bytes: p.blob.size, target };
+      async (p) => {
+        const url = URL.createObjectURL(p.blob);
+        const holder = await predecode(url);
+        slot.holder = holder;
+        const v: CachedPage = {
+          url,
+          width: p.width || holder?.naturalWidth || 0,
+          height: p.height || holder?.naturalHeight || 0,
+          bytes: p.blob.size,
+          target,
+          decoded: !!holder,
+        };
         // PDF 高分辨率重渲染：释放旧图
         if (s?.value) {
           this.bytes -= s.value.bytes;
@@ -69,12 +100,16 @@ export class PageCache {
       if (this.pinned.has(i) || !s.value) continue;
       this.bytes -= s.value.bytes;
       URL.revokeObjectURL(s.value.url);
+      s.holder = undefined;
       this.slots.delete(i);
     }
   }
 
   destroy() {
-    for (const s of this.slots.values()) if (s.value) URL.revokeObjectURL(s.value.url);
+    for (const s of this.slots.values()) {
+      if (s.value) URL.revokeObjectURL(s.value.url);
+      s.holder = undefined;
+    }
     this.slots.clear();
     this.bytes = 0;
   }
