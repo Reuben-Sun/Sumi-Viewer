@@ -53,6 +53,10 @@ public class SumiFilesPlugin extends Plugin {
     @PluginMethod
     public void setPrivacyLock(PluginCall call) {
         privacyLock = Boolean.TRUE.equals(call.getBoolean("on", false));
+        // 立刻应用到当前窗口，不用等下一次 onResume
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).applyRecentsPolicy(privacyLock);
+        }
         JSObject ret = new JSObject();
         ret.put("on", privacyLock);
         call.resolve(ret);
