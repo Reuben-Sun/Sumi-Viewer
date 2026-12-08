@@ -5,7 +5,8 @@
 //   2) 资料库标签「写回文件」：mcomic → 文件内 meta.tags；PDF → 同目录 .sumi.json
 import { _electron as electron } from 'playwright-core';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { ensureFixtures } from './fixtures.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -13,7 +14,10 @@ import { join } from 'node:path';
 const info = (p) => execFileSync('node', ['packages/cli/dist/mcomic.js', 'info', p], { encoding: 'utf8' });
 const field = (text, re) => new RegExp(re).exec(text)?.[1]?.trim() ?? '';
 
-const dir = '/tmp/sumi-wb';
+// 每次从干净目录生成素材：否则上次转出的 示例.mcomic 会让这次转成 “示例 (1).mcomic”
+const dir = join(tmpdir(), 'sumi-wb');
+rmSync(dir, { recursive: true, force: true });
+ensureFixtures(dir);
 const userData = mkdtempSync(join(tmpdir(), 'sumi-wb-ud-'));
 const logs = [];
 const hook = (w) => {
@@ -114,13 +118,15 @@ app = await launch([join(dir, '示例.cbz'), join(dir, '第二本.cbz')]);
 win = await app.firstWindow();
 hook(win);
 await win.waitForTimeout(12000);
-for (const f of ['示例.mcomic', '第二本.mcomic']) {
+// 两本页数不同（6 / 3），各自等于源页数才说明没有被合并成一本
+const expectPages = { '示例.mcomic': 6, '第二本.mcomic': 3 };
+for (const [f, want] of Object.entries(expectPages)) {
   const p = join(dir, f);
   const ok = existsSync(p);
   check(ok, `多压缩包：生成 ${f}`);
   if (ok) {
     const pages = Number(field(info(p), '页数:\\s+(\\d+)'));
-    check(pages === 6, `多压缩包：${f} 页数 ${pages}（没有被合并成 12）`);
+    check(pages === want, `多压缩包：${f} 页数 ${pages}（应为 ${want}，没有被合并）`);
   }
 }
 await win.screenshot({ path: '/tmp/sumi-shots/wb5-multi.png' });

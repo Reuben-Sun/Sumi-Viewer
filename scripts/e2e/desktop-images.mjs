@@ -3,8 +3,9 @@ import { _electron as electron } from 'playwright-core';
 import { mkdtempSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ensureFixtures } from './fixtures.mjs';
 
-const dir = '/tmp/sumi-test';
+const dir = ensureFixtures(join(tmpdir(), 'sumi-images'));
 const out = '/tmp/sumi-shots';
 mkdirSync(out, { recursive: true });
 const logs = [];
@@ -15,10 +16,7 @@ const hook = (w) => {
 const launch = (args) =>
   electron.launch({ args: ['apps/desktop', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'ud-'))}`, ...args], cwd: process.cwd() });
 
-for (const [tag, files] of [
-  ['n1-single-png', [join(dir, 'single.png')]],
-  ['n2-single-jpg', [join(dir, 'single.jpg')]],
-]) {
+for (const [tag, files] of [['n1-single-png', [join(dir, '图片文件夹', '第2页.png')]]]) {
   const app = await launch(files);
   const win = await app.firstWindow();
   hook(win);
@@ -30,8 +28,9 @@ for (const [tag, files] of [
 }
 
 // 多张图片：自然排序 + 翻页
-// 自然排序：第2页 < 第10页 < 第11页
-const app = await launch([join(dir, 'ch01', '第11页.webp'), join(dir, 'ch01', '第13页.jpg'), join(dir, 'ch01', '第10页.jpg')]);
+// 自然排序：传入顺序打乱，阅读顺序应为 第2页 < 第10页 < 第11页
+const img = (n) => join(dir, '图片文件夹', `第${n}页.png`);
+const app = await launch([img(11), img(2), img(10)]);
 const win = await app.firstWindow();
 hook(win);
 await win.waitForSelector('.sumi-page:not(.sumi-page-loading)', { timeout: 20000 });

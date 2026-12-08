@@ -1,11 +1,25 @@
 // 桌面端冒烟测试：启动 Electron → 打开文件 → 阅读器 → 编辑器 → 保存
-// 用法：node scripts/e2e/desktop-smoke.mjs <file.mcomic> [outDir]
+// 用法：node scripts/e2e/desktop-smoke.mjs [file.mcomic] [outDir]
+//   不传文件时用夹具生成一本 12 页的 MCOMIC（需先 npm run build:cli）
 import { _electron as electron } from 'playwright-core';
-import { mkdtempSync, mkdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { makeCbz } from './fixtures.mjs';
 
-const file = resolve(process.argv[2]);
+function makeSample() {
+  const dir = join(tmpdir(), 'sumi-smoke');
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const cbz = join(dir, 'smoke.cbz');
+  makeCbz(cbz, 12, 3);
+  const book = join(dir, 'smoke.mcomic');
+  execFileSync('node', ['packages/cli/dist/mcomic.js', 'pack', cbz, '-o', book, '--title', '冒烟测试'], { stdio: 'ignore' });
+  return book;
+}
+
+const file = process.argv[2] ? resolve(process.argv[2]) : makeSample();
 const out = resolve(process.argv[3] ?? '/tmp/sumi-shots');
 mkdirSync(out, { recursive: true });
 const userData = mkdtempSync(join(tmpdir(), 'sumi-ud-'));

@@ -4,7 +4,9 @@ import { mkdtempSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-const lib = resolve('/tmp/sumi-test');
+import { makeBook } from './fixtures.mjs';
+const lib = mkdtempSync(join(tmpdir(), 'sumi-theme-'));
+makeBook(join(lib, 'ch01.mcomic'), 12, { rtl: true });
 const out = '/tmp/sumi-shots';
 mkdirSync(out, { recursive: true });
 const ud = mkdtempSync(join(tmpdir(), 'ud-'));
