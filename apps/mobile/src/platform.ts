@@ -46,6 +46,8 @@ export interface MobileFiles {
   systemDark(): Promise<boolean>;
   /** 触感反馈（长按等） */
   haptic(kind?: 'light' | 'medium'): Promise<void>;
+  /** 开着手势密码时置位：退到后台后任务管理器的缩略图会变空白 */
+  setPrivacyLock(on: boolean): Promise<void>;
 }
 
 // ───────────────────────── Android 原生插件 ─────────────────────────
@@ -91,6 +93,7 @@ interface SumiFilesPlugin {
   pruneCopies(o: { keep: string[] }): Promise<{ bytes: number; count: number }>;
   systemTheme(): Promise<{ dark: boolean }>;
   haptic(o: { kind?: string }): Promise<void>;
+  setPrivacyLock(o: { on: boolean }): Promise<{ on: boolean }>;
   smbDownload(o: {
     host: string;
     port: number;
@@ -277,6 +280,9 @@ const androidFiles: MobileFiles = {
   async haptic(kind = 'light') {
     await SumiFiles.haptic({ kind }).catch(() => undefined);
   },
+  async setPrivacyLock(on) {
+    await SumiFiles.setPrivacyLock({ on }).catch(() => undefined);
+  },
   async smbDownload(profile, path, name) {
     const r = await SumiFiles.smbDownload({
       host: profile.host,
@@ -382,6 +388,9 @@ const webFiles: MobileFiles = {
     } catch {
       /* 浏览器不支持就算了 */
     }
+  },
+  async setPrivacyLock() {
+    /* 浏览器没有对应能力 */
   },
   async onHardwareKey() {
     return () => undefined;

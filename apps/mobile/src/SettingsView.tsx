@@ -548,6 +548,7 @@ export function SettingsView({
             kind: 'set',
             onDone: () => {
               setLockFlow(null);
+              void files.setPrivacyLock(true);
               onChanged(lock.enabled ? '已更新手势密码' : '已开启手势密码');
             },
           }}
@@ -561,6 +562,7 @@ export function SettingsView({
             record: lock.record,
             onDone: () => {
               void lockStore.clear();
+              void files.setPrivacyLock(false);
               setLockFlow(null);
               onChanged('已关闭手势密码');
             },

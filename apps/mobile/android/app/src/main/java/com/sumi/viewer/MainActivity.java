@@ -2,6 +2,7 @@ package com.sumi.viewer;
 
 import android.os.Bundle;
 import android.view.KeyEvent;
+import android.view.WindowManager;
 
 import androidx.activity.EdgeToEdge;
 
@@ -15,6 +16,26 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         if (bridge != null) bridge.setWebViewClient(new SumiWebViewClient(bridge));
+    }
+
+    /**
+     * 切到后台前给窗口打上 FLAG_SECURE：任务管理器里的缩略图会变成空白，
+     * 不会泄露正在看的画面。回到前台立刻撤掉，免得影响自己截图。
+     */
+    @Override
+    public void onPause() {
+        if (SumiFilesPlugin.privacyLockEnabled() && getWindow() != null) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        }
+        super.onPause();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (getWindow() != null) {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        }
     }
 
     /**

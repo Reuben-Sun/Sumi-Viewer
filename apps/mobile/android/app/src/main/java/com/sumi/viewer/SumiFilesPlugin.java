@@ -38,6 +38,26 @@ import java.util.concurrent.Executors;
  */
 @CapacitorPlugin(name = "SumiFiles")
 public class SumiFilesPlugin extends Plugin {
+    /**
+     * 开着手势密码时置位：MainActivity 在 onPause 给窗口加 FLAG_SECURE，
+     * 系统在任务管理器里就截不到内容（只显示空白卡片）。
+     * 用静态字段是因为 onPause 拿不到 WebView 的状态，必须提前同步过来。
+     */
+    private static volatile boolean privacyLock = false;
+
+    public static boolean privacyLockEnabled() {
+        return privacyLock;
+    }
+
+    /** 由 Web 侧在手势密码开启/关闭时同步 */
+    @PluginMethod
+    public void setPrivacyLock(PluginCall call) {
+        privacyLock = Boolean.TRUE.equals(call.getBoolean("on", false));
+        JSObject ret = new JSObject();
+        ret.put("on", privacyLock);
+        call.resolve(ret);
+    }
+
     private static final String[] MIME_TYPES = {
         "application/pdf",
         "application/zip",

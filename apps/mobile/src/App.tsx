@@ -190,6 +190,8 @@ export function App() {
       await mobileLibrary.load();
       await lockStore.load();
       if (lockStore.get().record) setLocked(true);
+      // 告诉原生：开着手势密码时，退到后台要屏蔽任务管理器的缩略图
+      void files.setPrivacyLock(!!lockStore.get().record);
       // 老版本入库时没存文件内标签：后台补一遍（只改 tags，不动其他字段）
       void mobileLibrary.backfillTags().then((n) => {
         if (n) toast.show(`已读取 ${n} 本的标签`);
