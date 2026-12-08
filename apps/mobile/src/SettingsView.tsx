@@ -7,6 +7,8 @@ import { mobileLibrary, useMobileLibrary, type SortKey } from './library';
 import { smbProfiles } from './smbStore';
 import { clearThumbs, fmtBytes, measureUsage, requestPersist, type Usage } from './usage';
 import { applyTheme, type ThemePref } from './theme';
+import { LockScreen } from './LockScreen';
+import { lockStore, useLock } from './lockStore';
 
 interface Info {
   version: string;
@@ -32,12 +34,13 @@ function useAppInfo(): Info {
 const MODE_LABEL: Record<string, string> = { auto: '自动', single: '单页', double: '双页', scroll: '条漫' };
 const SORT_LABEL: Record<SortKey, string> = { recent: '最近', added: '添加', title: '标题' };
 
-type Page = 'root' | 'appearance' | 'reading' | 'library' | 'storage' | 'about';
+type Page = 'root' | 'appearance' | 'reading' | 'privacy' | 'library' | 'storage' | 'about';
 
 const TITLES: Record<Page, string> = {
   root: '设置',
   appearance: '外观',
   reading: '阅读',
+  privacy: '隐私',
   library: '资料库',
   storage: '存储占用',
   about: '关于',
@@ -119,7 +122,10 @@ export function SettingsView({
   backSignal: number;
 }) {
   const lib = useMobileLibrary();
+  const lock = useLock();
   const info = useAppInfo();
+  /** 设置/关闭手势密码时的全屏流程 */
+  const [lockFlow, setLockFlow] = useState<'set' | 'disable' | null>(null);
   const [page, setPage] = useState<Page>('root');
   const [usage, setUsage] = useState<Usage | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -239,6 +245,16 @@ export function SettingsView({
               <LinkRow title="资料库" sub="排序、SMB 服务器" value={`${usage?.books ?? lib.items.length} 本`} onClick={go('library')} />
             </Card>
 
+            <div className="m-set-section">隐私</div>
+            <Card>
+              <LinkRow
+                title="手势密码"
+                sub={lock.enabled ? '离开应用后需要重新画手势' : '未开启'}
+                value={lock.enabled ? '已开启' : '关闭'}
+                onClick={go('privacy')}
+              />
+            </Card>
+
             <div className="m-set-section">存储</div>
             <Card>
               <LinkRow title="存储占用" sub="拷贝的书、封面缓存、配置" value={usage ? fmtBytes(usage.totalBytes) : '统计中…'} onClick={go('storage')} />
@@ -322,6 +338,32 @@ export function SettingsView({
               </Row>
             </Card>
             <p className="m-set-foot">亮度只影响阅读器；退出阅读后恢复系统亮度。</p>
+          </>
+        )}
+
+        {page === 'privacy' && (
+          <>
+            <div className="m-set-section">应用锁</div>
+            <Card>
+              <Row
+                title="手势密码"
+                sub={lock.enabled ? '每次离开应用再回来都要画一次' : '开启后别人拿到手机也看不到内容'}
+              >
+                <Switch on={lock.enabled} onChange={(v) => setLockFlow(v ? 'set' : 'disable')} label="手势密码" />
+              </Row>
+              {lock.enabled && (
+                <button className="m-set-item" onClick={() => setLockFlow('set')}>
+                  <span className="m-set-item-main">
+                    <span className="m-set-item-title">修改手势</span>
+                    <span className="m-set-item-sub">重新画两次覆盖原来的</span>
+                  </span>
+                  <Chevron />
+                </button>
+              )}
+            </Card>
+            <p className="m-set-foot">
+              手势只保存加盐派生值，不保存原图；忘记手势只能在系统里清除应用数据（资料会一起没）。
+            </p>
           </>
         )}
 
@@ -499,6 +541,33 @@ export function SettingsView({
           </>
         )}
       </div>
+
+      {lockFlow === 'set' && (
+        <LockScreen
+          mode={{
+            kind: 'set',
+            onDone: () => {
+              setLockFlow(null);
+              onChanged(lock.enabled ? '已更新手势密码' : '已开启手势密码');
+            },
+          }}
+          onCancel={() => setLockFlow(null)}
+        />
+      )}
+      {lockFlow === 'disable' && lock.record && (
+        <LockScreen
+          mode={{
+            kind: 'disable',
+            record: lock.record,
+            onDone: () => {
+              void lockStore.clear();
+              setLockFlow(null);
+              onChanged('已关闭手势密码');
+            },
+          }}
+          onCancel={() => setLockFlow(null)}
+        />
+      )}
     </div>
   );
 }

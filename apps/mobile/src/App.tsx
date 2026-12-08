@@ -12,6 +12,8 @@ import { mobileLibrary, seriesPath, thumbUrl, useMobileLibrary, type MobileItem,
 import { smbProfiles } from './smbStore';
 import { collectTags, fitCount, hasTag, splitTrash } from './tagfilter';
 import { TrashView } from './TrashView';
+import { LockScreen } from './LockScreen';
+import { lockStore, useLock } from './lockStore';
 import { refreshTheme, watchSystemTheme } from './theme';
 
 configurePdf({ workerSrc: pdfWorkerUrl, assetsBase: new URL('./pdfjs/', document.baseURI).toString() });
@@ -52,6 +54,9 @@ interface Opened {
 
 export function App() {
   const lib = useMobileLibrary();
+  const lock = useLock();
+  /** 锁定中：盖住一切内容（书架 / 阅读器 / 设置） */
+  const [locked, setLocked] = useState(false);
   const [opened, setOpened] = useState<Opened | null>(null);
   const [opening, setOpening] = useState(false);
   const [query, setQuery] = useState('');
@@ -183,6 +188,8 @@ export function App() {
     (async () => {
       await initCore();
       await mobileLibrary.load();
+      await lockStore.load();
+      if (lockStore.get().record) setLocked(true);
       // 老版本入库时没存文件内标签：后台补一遍（只改 tags，不动其他字段）
       void mobileLibrary.backfillTags().then((n) => {
         if (n) toast.show(`已读取 ${n} 本的标签`);
@@ -223,6 +230,24 @@ export function App() {
       void h.then((x) => x.remove());
     };
   }, [closeReader, sheet, searching, smbOpen, settingsOpen, trashOpen, pop, tagPicker]);
+
+  // 离开应用 → 上锁；回来必须重新画手势（严格：不留宽限期）
+  useEffect(() => {
+    let handle: { remove: () => void } | null = null;
+    void CapApp.addListener('appStateChange', ({ isActive }) => {
+      if (!isActive && lockStore.get().record) setLocked(true);
+    }).then((h) => {
+      handle = h;
+    });
+    const onVis = () => {
+      if (document.visibilityState === 'hidden' && lockStore.get().record) setLocked(true);
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      handle?.remove();
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, []);
 
   const pick = async (folder = false) => {
     try {
@@ -362,6 +387,15 @@ export function App() {
         )}
       </div>
     );
+
+  // 锁定中：不渲染任何内容，只给手势盘
+  if (locked && lock.enabled) {
+    return (
+      <div className="m-app">
+        <LockScreen mode={{ kind: 'unlock', onDone: () => setLocked(false) }} />
+      </div>
+    );
+  }
 
   return (
     <div className="m-app">

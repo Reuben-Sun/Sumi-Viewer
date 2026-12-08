@@ -1145,3 +1145,111 @@ textarea {
 .m-set-action.danger {
   color: var(--danger, #ff7b7b);
 }
+
+/* ── 手势密码锁屏 ── */
+.m-lock {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-6);
+  padding: calc(var(--sat) + 24px) 24px calc(var(--sab) + 24px);
+  background: var(--canvas);
+}
+.m-lock-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+  text-align: center;
+}
+.m-lock-title {
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-semibold);
+}
+.m-lock-msg {
+  min-height: 20px;
+  font-size: var(--fs-md);
+  color: var(--fg-muted);
+}
+.m-lock-msg.err {
+  color: var(--danger, #ff7b7b);
+}
+.m-lock-grid {
+  position: relative;
+  width: min(74vw, 320px);
+  aspect-ratio: 1;
+  touch-action: none;
+  user-select: none;
+}
+.m-lock-grid.shake {
+  animation: m-lock-shake 0.32s;
+}
+@keyframes m-lock-shake {
+  20%,
+  60% {
+    transform: translateX(-8px);
+  }
+  40%,
+  80% {
+    transform: translateX(8px);
+  }
+}
+.m-lock-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.m-lock-line {
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.m-lock-line.err {
+  stroke: var(--danger, #ff7b7b);
+}
+.m-lock-dot {
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.m-lock-dot span {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--hairline-strong);
+  background: transparent;
+  transition: transform 0.12s, background 0.12s, border-color 0.12s;
+}
+.m-lock-dot.on span {
+  background: var(--accent);
+  border-color: var(--accent);
+  transform: scale(1.35);
+}
+.m-lock-grid.drawing .m-lock-dot.on span {
+  box-shadow: 0 0 0 6px var(--accent-muted);
+}
+.m-lock-foot {
+  font-size: var(--fs-sm);
+  color: var(--fg-subtle);
+  text-align: center;
+  max-width: 280px;
+  line-height: var(--lh-normal);
+}
+.m-lock-cancel {
+  border: 0;
+  background: transparent;
+  color: var(--fg-secondary);
+  font-size: var(--fs-md);
+  padding: var(--sp-3) var(--sp-6);
+}
