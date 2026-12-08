@@ -119,10 +119,14 @@ jobs:
             echo "$f $(stat -c %s "$f") B"
           done
           ls apps/desktop/release/win-unpacked/resources/shell-ext apps/desktop/release/win-arm64-unpacked/resources/shell-ext
+      # 同时打 --x64 --arm64 时，electron-builder 还会额外生成一个两种架构合一的
+      # SumiViewer-Setup-<版本>.exe（约 240 MB）。只发两个单架构安装包，避免用户困惑
       - uses: actions/upload-artifact@v4
         with:
           name: release-windows
-          path: apps/desktop/release/*.exe
+          path: |
+            apps/desktop/release/SumiViewer-Setup-*-x64.exe
+            apps/desktop/release/SumiViewer-Setup-*-arm64.exe
           if-no-files-found: error
 
   android:
@@ -207,6 +211,16 @@ jobs:
         working-directory: dist
         run: |
           ls -la
+          # 只允许预期的附件出现，多出或缺少都说明构建配置变了
+          v="$VERSION"
+          expected="SumiViewer-$v-mac-arm64.dmg SumiViewer-$v-mac-x64.dmg SumiViewer-Setup-$v-x64.exe SumiViewer-Setup-$v-arm64.exe"
+          [[ -f "SumiViewer-$v-android.apk" ]] && expected="$expected SumiViewer-$v-android.apk"
+          actual=$(ls | sort | tr '\n' ' ')
+          want=$(echo $expected | tr ' ' '\n' | sort | tr '\n' ' ')
+          if [[ "$actual" != "$want" ]]; then
+            echo "::error::附件不符合预期。实际：$actual 预期：$want"
+            exit 1
+          fi
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: 发布说明
