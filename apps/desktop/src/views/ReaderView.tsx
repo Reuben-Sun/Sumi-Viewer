@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Icon, Reader, openBook, openImageList, type BookSource } from '@sumi/reader';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Icon, Reader, nextInSeries, openBook, openImageList, type BookSource, type NextBook } from '@sumi/reader';
 import { useApp } from '../context';
-import { library } from '../lib/library';
+import { library, thumbUrl, useLibrary } from '../lib/library';
 import { IpcFile } from '../lib/sumi';
 import { basename } from '../lib/util';
 
@@ -59,6 +59,36 @@ export function ReaderView({ path, paths, title }: { path?: string; paths?: stri
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path]);
 
+  // 同系列下一卷（资料库变化时重新推断）
+  const data = useLibrary();
+  const nextItem = useMemo(() => {
+    const cur = path ? data.items.find((i) => i.path.toLowerCase() === path.toLowerCase()) : undefined;
+    return cur ? nextInSeries(data.items, cur) : null;
+  }, [data.items, path]);
+  const [nextCover, setNextCover] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    setNextCover(null);
+    if (nextItem) void thumbUrl(nextItem.quickHash).then((u) => alive && setNextCover(u));
+    return () => {
+      alive = false;
+    };
+  }, [nextItem]);
+  const nextBook: NextBook | undefined = nextItem
+    ? {
+        title: nextItem.title,
+        subtitle: [
+          nextItem.volume != null ? `第 ${nextItem.volume} 卷` : null,
+          nextItem.series,
+          `${nextItem.pageCount} 页`,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        cover: nextCover,
+        open: () => app.openReader(nextItem.path),
+      }
+    : undefined;
+
   /** 多张图片的场景：给出“转成 MCOMIC 收藏”的入口 */
   const convert = paths?.length ? () => void app.newFromPaths(paths) : undefined;
 
@@ -96,6 +126,7 @@ export function ReaderView({ path, paths, title }: { path?: string; paths?: stri
           if (item) library.setBookmarks(item.id, ids);
         }}
         onClose={app.goLibrary}
+        nextBook={nextBook}
         actions={
           <button
             className="sumi-btn"

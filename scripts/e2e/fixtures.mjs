@@ -5,8 +5,9 @@
 //   makePdf(path, n)         → n 页最小合法 PDF（矢量绘制，pdf.js 可渲染）
 //   ensureFixtures(dir)      → 生成 writeback / import 测试所需的全部文件
 import { deflateSync, crc32 } from 'node:zlib';
-import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 // ───────────────────────── PNG ─────────────────────────
@@ -205,11 +206,17 @@ export function makePdf(path, n = 1) {
 // ───────────────────────── MCOMIC（经 CLI 打包） ─────────────────────────
 /** 生成一本 n 页 MCOMIC（需先 npm run build:cli） */
 export function makeBook(path, n = 12, { title = '示例漫画', seed = 3, rtl = false } = {}) {
-  const cbz = path.replace(/\.mcomic$/, '') + '.src.cbz';
-  makeCbz(cbz, n, seed);
-  const args = ['packages/cli/dist/mcomic.js', 'pack', cbz, '-o', path, '--title', title];
-  if (rtl) args.push('--rtl');
-  execFileSync('node', args, { stdio: 'ignore' });
+  // 中间产物放独立临时目录并删除：留在书旁边会被资料库扫描当成另一本书
+  const tmp = mkdtempSync(join(tmpdir(), 'sumi-mkbook-'));
+  const cbz = join(tmp, 'src.cbz');
+  try {
+    makeCbz(cbz, n, seed);
+    const args = ['packages/cli/dist/mcomic.js', 'pack', cbz, '-o', path, '--title', title];
+    if (rtl) args.push('--rtl');
+    execFileSync('node', args, { stdio: 'ignore' });
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
   return path;
 }
 

@@ -12,6 +12,8 @@ export interface MobileItem {
   title: string;
   author: string[];
   series?: string;
+  /** 卷号（MCOMIC 元数据），用于同系列排序 */
+  volume?: number | null;
   direction: ReadingDirection;
   pageCount: number;
   addedAt: number;
@@ -160,6 +162,7 @@ export const mobileLibrary = {
         it.title = a.meta.title || it.title;
         it.author = a.meta.author;
         it.series = a.meta.series;
+        it.volume = a.meta.volume ?? null;
         it.direction = a.meta.readingDirection;
         it.pageCount = a.pageCount;
         const c = await readCover(reader);
@@ -206,3 +209,23 @@ export const mobileLibrary = {
     }
   },
 };
+
+/**
+ * 推断“下一卷”时用的文件定位：`<所在文件夹>/<文件名>`。
+ * Android 的 SAF 文档 URI 把路径编码在最后一段（如 `primary%3ADownload%2F漫画%2Fa.mcomic`），
+ * 解码后取父目录即可；拿不到目录（复制进私有目录的、Web 回落）时用 uri 前缀兜底，
+ * 这样只有确实来自同一文件夹的书才会被当成一套。
+ */
+export function seriesPath(it: Pick<MobileItem, 'ref'>): string {
+  const { uri, name } = it.ref;
+  let dir = '';
+  try {
+    const last = decodeURIComponent(uri.split('/').pop() ?? '');
+    const docPath = last.includes(':') ? last.slice(last.indexOf(':') + 1) : '';
+    if (docPath.includes('/')) dir = docPath.slice(0, docPath.lastIndexOf('/'));
+  } catch {
+    /* 非法编码：走兜底 */
+  }
+  if (!dir) dir = uri.startsWith('file:') ? uri.slice(0, uri.lastIndexOf('/')) : `uri:${uri}`;
+  return `${dir}/${name}`;
+}

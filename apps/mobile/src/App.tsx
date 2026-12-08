@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { initCore, naturalCompare } from '@sumi/core';
-import { configurePdf, externalNav, Icon, openBook, Reader, type BookSource } from '@sumi/reader';
+import { configurePdf, externalNav, Icon, nextInSeries, openBook, Reader, type BookSource, type NextBook } from '@sumi/reader';
 import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { App as CapApp } from '@capacitor/app';
 import { brightnessToPercent, percentToBrightness, MIN_BRIGHTNESS_PERCENT } from './brightness';
 import { errText } from './err';
 import { files, type BookRef } from './platform';
-import { mobileLibrary, thumbUrl, useMobileLibrary, type MobileItem, type SortKey } from './library';
+import { mobileLibrary, seriesPath, thumbUrl, useMobileLibrary, type MobileItem, type SortKey } from './library';
 
 configurePdf({ workerSrc: pdfWorkerUrl, assetsBase: new URL('./pdfjs/', document.baseURI).toString() });
 
@@ -71,8 +71,10 @@ export function App() {
     async (item: MobileItem) => {
       if (opening) return;
       setOpening(true);
+      // 从一卷直接连到下一卷：保留阅读会话（沉浸、常亮、音量键、亮度），只换书，不闪回书架
+      // 新书打开成功后才关旧书：打开失败时用户仍停留在原来那本
+      const prev = openedRef.current;
       try {
-        if (openedRef.current) await closeReader();
         const reader = await files.open(item.ref);
         let source: BookSource;
         try {
@@ -89,6 +91,7 @@ export function App() {
         }
         mobileLibrary.patch(item.id, { lastOpenedAt: Date.now(), missing: false, error: undefined });
         setOpened({ item, source, initialPage });
+        if (prev) await prev.source.close().catch(() => undefined);
         void files.keepScreenOn(true);
         void files.setVolumeKeys(true);
         void files.setBrightness(mobileLibrary.state.brightness ?? -1);
@@ -102,6 +105,35 @@ export function App() {
     },
     [opening, closeReader, toast],
   );
+
+  // 同系列下一卷：读到末页再翻时由阅读器展示卡片（两步确认）
+  const nextItem = useMemo(() => {
+    if (!opened) return null;
+    const cur = lib.items.find((i) => i.id === opened.item.id);
+    if (!cur) return null;
+    const view = (it: MobileItem) => ({ ...it, path: seriesPath(it) });
+    const next = nextInSeries(lib.items.map(view), view(cur));
+    return next ? (lib.items.find((i) => i.id === next.id) ?? null) : null;
+  }, [lib.items, opened]);
+  const [nextCover, setNextCover] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    setNextCover(null);
+    if (nextItem) void thumbUrl(nextItem.id).then((u) => alive && setNextCover(u));
+    return () => {
+      alive = false;
+    };
+  }, [nextItem]);
+  const nextBook: NextBook | undefined = nextItem
+    ? {
+        title: nextItem.title,
+        subtitle: [nextItem.volume != null ? `第 ${nextItem.volume} 卷` : null, nextItem.series, `${nextItem.pageCount} 页`]
+          .filter(Boolean)
+          .join(' · '),
+        cover: nextCover,
+        open: () => void openItem(nextItem),
+      }
+    : undefined;
 
   const openRef = useCallback(
     async (ref: BookRef) => {
@@ -221,6 +253,7 @@ export function App() {
           onClose={() => void closeReader()}
           onUiVisibleChange={(v) => void files.setImmersive(!v)}
           onToggleFullscreen={() => void files.setImmersive(true)}
+          nextBook={nextBook}
         />
         {brightnessOpen && (
           <div className="m-brightness" onPointerDown={(e) => e.stopPropagation()}>

@@ -427,3 +427,135 @@
   );
   mix-blend-mode: multiply;
 }
+
+/* ── 边界提示 / 下一卷卡片 ── */
+.sumi-edge-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 52px);
+  translate: -50% 0;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--sumi-chrome);
+  border: 1px solid var(--sumi-hairline);
+  color: var(--sumi-muted);
+  font-size: 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+  z-index: 6;
+  pointer-events: none;
+  animation: sumi-hint 1600ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+@keyframes sumi-hint {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  12%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.sumi-next {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 52px);
+  translate: -50% 0;
+  width: min(440px, calc(100% - 28px));
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 12px 12px 12px;
+  border-radius: 14px;
+  background: var(--sumi-chrome);
+  border: 1px solid var(--sumi-hairline);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.42);
+  z-index: 6;
+  animation: sumi-next-in 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+@keyframes sumi-next-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+.sumi-next-cover {
+  width: 44px;
+  height: 62px;
+  object-fit: cover;
+  border-radius: 4px;
+  flex: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  outline: 1px solid color-mix(in oklab, var(--sumi-fg) 10%, transparent);
+  outline-offset: -1px;
+}
+.sumi-next-cover-ph {
+  background: color-mix(in oklab, var(--sumi-fg) 8%, transparent);
+}
+.sumi-next-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sumi-next-eyebrow {
+  font-size: 11px;
+  color: var(--sumi-muted);
+  letter-spacing: 0.02em;
+}
+.sumi-next-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--sumi-fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sumi-next-sub {
+  font-size: 12px;
+  color: var(--sumi-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sumi-next-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.sumi-next-go {
+  border: 0;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
+  background: var(--sumi-accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sumi-next-go:hover {
+  filter: brightness(1.08);
+}
+.sumi-next-dismiss {
+  border: 0;
+  background: transparent;
+  color: var(--sumi-muted);
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.sumi-next-dismiss:hover {
+  background: var(--sumi-hover);
+  color: var(--sumi-fg);
+}

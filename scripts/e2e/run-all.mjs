@@ -7,6 +7,7 @@ const suites = [
   'desktop-images',
   'desktop-import',
   'desktop-writeback',
+  'reader-edges',
   'quality-check',
   'theme-shots',
   'audit',
