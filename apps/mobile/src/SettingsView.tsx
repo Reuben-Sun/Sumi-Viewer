@@ -106,11 +106,15 @@ export function SettingsView({
   onClose,
   onChanged,
   onOpenSmb,
+  onOpenTrash,
+  trashCount,
   backSignal,
 }: {
   onClose: () => void;
   onChanged: (msg: string) => void;
   onOpenSmb: () => void;
+  onOpenTrash: () => void;
+  trashCount: number;
   /** 系统返回键：App 递增这个数，二级页就返回上一级，根页才关闭 */
   backSignal: number;
 }) {
@@ -334,6 +338,7 @@ export function SettingsView({
                   ))}
                 </select>
               </Row>
+              <LinkRow title="回收站" sub="删除先放这里，可恢复" value={trashCount ? `${trashCount} 本` : '空'} onClick={onOpenTrash} />
               <Row title="藏书" sub={`${readCount} 本有阅读进度`}>
                 <span className="m-set-item-value">{usage?.books ?? lib.items.length} 本</span>
               </Row>

@@ -487,6 +487,18 @@ public class SumiFilesPlugin extends Plugin {
         call.resolve(ret);
     }
 
+    /**
+     * 系统当前是不是深色。WebView 的 prefers-color-scheme 在系统切换后会滞后
+     * 甚至一直返回旧值，所以要一个权威回答去问 uiMode。
+     */
+    @PluginMethod
+    public void systemTheme(PluginCall call) {
+        int mode = getContext().getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+        JSObject ret = new JSObject();
+        ret.put("dark", mode == android.content.res.Configuration.UI_MODE_NIGHT_YES);
+        call.resolve(ret);
+    }
+
     /** 局域网里自动找 SMB 服务器（mDNS + NetBIOS 广播） */
     @PluginMethod
     public void smbDiscover(PluginCall call) {

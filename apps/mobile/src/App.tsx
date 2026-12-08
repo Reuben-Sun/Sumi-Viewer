@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { initCore, naturalCompare } from '@sumi/core';
 import { configurePdf, externalNav, Icon, nextInSeries, openBook, Reader, type BookSource, type NextBook } from '@sumi/reader';
 import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
@@ -10,7 +10,9 @@ import { errText } from './err';
 import { files, type BookRef } from './platform';
 import { mobileLibrary, seriesPath, thumbUrl, useMobileLibrary, type MobileItem, type SortKey } from './library';
 import { smbProfiles } from './smbStore';
-import { applyTheme, watchSystemTheme } from './theme';
+import { collectTags, fitCount, hasTag, splitTrash } from './tagfilter';
+import { TrashView } from './TrashView';
+import { refreshTheme, watchSystemTheme } from './theme';
 
 configurePdf({ workerSrc: pdfWorkerUrl, assetsBase: new URL('./pdfjs/', document.baseURI).toString() });
 
@@ -58,15 +60,31 @@ export function App() {
   const [brightnessOpen, setBrightnessOpen] = useState(false);
   const [smbOpen, setSmbOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [trashOpen, setTrashOpen] = useState(false);
+  /** 标签筛选：null = 不筛 */
+  const [tagFilter, setTagFilter] = useState<string | null>(null);
+  const [tagPicker, setTagPicker] = useState(false);
+  /** 展开面板贴着标签条下沿，从上方往下展开 */
+  const [tagPanelTop, setTagPanelTop] = useState(0);
+  const tagbarRef = useRef<HTMLDivElement>(null);
+  /** 单行里实际显示几个（按可用宽度量出来，不是写死） */
+  const [tagShown, setTagShown] = useState(4);
+  const openTagPicker = () => {
+    const r = tagbarRef.current?.getBoundingClientRect();
+    setTagPanelTop((r?.bottom ?? 96) + 6);
+    setTagPicker(true);
+  };
+  /** 长按卡片后贴在卡片旁边的菜单 */
+  const [pop, setPop] = useState<{ item: MobileItem; x: number; y: number; w: number } | null>(null);
   /** 设置页里的系统返回键信号：设置页自己决定是回上一级还是关掉 */
   const [settingsBack, setSettingsBack] = useState(0);
   const toast = useToast();
   const openedRef = useRef<Opened | null>(null);
   openedRef.current = opened;
 
-  // 主题：用户选的立刻生效；跟随系统时监听系统切换
+  // 主题：用户选的立刻生效；跟随系统时以原生 uiMode 为准
   useEffect(() => {
-    applyTheme(lib.theme);
+    void refreshTheme(lib.theme);
     return watchSystemTheme(() => undefined);
   }, [lib.theme]);
 
@@ -165,6 +183,10 @@ export function App() {
     (async () => {
       await initCore();
       await mobileLibrary.load();
+      // 老版本入库时没存文件内标签：后台补一遍（只改 tags，不动其他字段）
+      void mobileLibrary.backfillTags().then((n) => {
+        if (n) toast.show(`已读取 ${n} 本的标签`);
+      });
       await smbProfiles.load();
       files.smbSyncProfiles(smbProfiles.get());
       const launch = await files.launchFile();
@@ -185,7 +207,10 @@ export function App() {
   useEffect(() => {
     if (!files.native) return;
     const h = CapApp.addListener('backButton', () => {
-      if (openedRef.current) void closeReader();
+      if (tagPicker) setTagPicker(false);
+      else if (pop) setPop(null);
+      else if (openedRef.current) void closeReader();
+      else if (trashOpen) setTrashOpen(false);
       else if (settingsOpen) setSettingsBack((n) => n + 1);
       else if (smbOpen) setSmbOpen(false);
       else if (sheet) setSheet(null);
@@ -197,7 +222,7 @@ export function App() {
     return () => {
       void h.then((x) => x.remove());
     };
-  }, [closeReader, sheet, searching, smbOpen, settingsOpen]);
+  }, [closeReader, sheet, searching, smbOpen, settingsOpen, trashOpen, pop, tagPicker]);
 
   const pick = async (folder = false) => {
     try {
@@ -214,10 +239,40 @@ export function App() {
     }
   };
 
+  const { active, trashed } = useMemo(() => splitTrash(lib.items), [lib.items]);
+  const allTags = useMemo(() => collectTags(active), [active]);
+
+  useLayoutEffect(() => {
+    const bar = tagbarRef.current;
+    const ghost = bar?.querySelector<HTMLElement>('.m-tagbar-ghost');
+    if (!bar || !ghost) return;
+    const measure = () => {
+      const widths = [...ghost.children].map((c) => (c as HTMLElement).offsetWidth);
+      // 量不到宽度（隐藏/还没布局）就退回保守值，别把全部标签都塞进一行
+      if (widths.every((w) => w === 0)) {
+        setTagShown(4);
+        return;
+      }
+      const more = bar.querySelector<HTMLElement>('.m-tagmore')?.offsetWidth ?? 56;
+      // 扣掉「展开」按钮和它前面的间距
+      setTagShown(Math.max(1, Math.min(allTags.length, fitCount(widths, bar.clientWidth - more - 8, 8))));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(bar);
+    return () => ro.disconnect();
+  }, [allTags, tagFilter]);
+
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = lib.items.filter(
-      (i) => !q || i.title.toLowerCase().includes(q) || i.author.some((a) => a.toLowerCase().includes(q)) || (i.series ?? '').toLowerCase().includes(q),
+    const list = active.filter(
+      (i) =>
+        (!q ||
+          i.title.toLowerCase().includes(q) ||
+          i.author.some((a) => a.toLowerCase().includes(q)) ||
+          (i.series ?? '').toLowerCase().includes(q) ||
+          (i.tags ?? []).some((t) => t.toLowerCase().includes(q))) &&
+        (!tagFilter || hasTag(i, tagFilter)),
     );
     switch (lib.sort) {
       case 'title':
@@ -227,26 +282,29 @@ export function App() {
       default:
         return list.sort((a, b) => (b.lastOpenedAt ?? b.addedAt) - (a.lastOpenedAt ?? a.addedAt));
     }
-  }, [lib.items, lib.sort, query]);
+  }, [active, lib.sort, query, tagFilter]);
 
   const continueItem = useMemo(
     () =>
-      lib.items
+      active
         .filter((i) => i.lastOpenedAt && i.progress && i.progress.page < i.progress.pageCount - 1 && !i.missing)
         .sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0))[0],
-    [lib.items],
+    [active],
   );
 
   const longPress = useRef<number | null>(null);
-  const pressStart = (it: MobileItem) => {
+  const pressEnd = () => {
+    if (longPress.current) clearTimeout(longPress.current);
+  };
+  /** 长按 → 在卡片旁边弹出菜单（不是铺满底部的面板） */
+  const pressStart = (it: MobileItem, el: HTMLElement) => {
+    pressEnd();
     longPress.current = window.setTimeout(() => {
       longPress.current = null;
       navigator.vibrate?.(15);
-      setSheet(it);
+      const r = el.getBoundingClientRect();
+      setPop({ item: it, x: r.left, y: r.top, w: r.width });
     }, 450);
-  };
-  const pressEnd = () => {
-    if (longPress.current) clearTimeout(longPress.current);
   };
 
   if (opened)
@@ -326,6 +384,12 @@ export function App() {
             <button className="m-brand m-brand-btn" aria-label="设置" onClick={() => setSettingsOpen(true)}>
               <span className="m-mark">墨</span>书架
             </button>
+            <button className="m-icon m-trash-btn" aria-label="回收站" onClick={() => setTrashOpen(true)}>
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 7h16M9 7V5h6v2M6 7l1 12h10l1-12M10 11v5M14 11v5" />
+              </svg>
+              {trashed.length > 0 && <span className="m-badge">{trashed.length}</span>}
+            </button>
             <button className="m-icon" aria-label="搜索" onClick={() => setSearching(true)}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <circle cx="11" cy="11" r="7" />
@@ -340,6 +404,39 @@ export function App() {
           </>
         )}
       </header>
+
+      {allTags.length > 0 && !searching && (
+        <div className="m-tagbar" ref={tagbarRef}>
+          <button className={`m-tagchip ${tagFilter === null ? 'on' : ''}`} onClick={() => setTagFilter(null)}>
+            全部
+          </button>
+          {/* 只留一行：按可用宽度尽量多放，放不下的收进右侧"展开"里 */}
+          {allTags.slice(0, Math.max(1, tagShown)).map((t) => (
+            <button
+              key={t.tag}
+              className={`m-tagchip ${tagFilter && tagFilter.toLowerCase() === t.tag.toLowerCase() ? 'on' : ''}`}
+              onClick={() => setTagFilter((cur) => (cur && cur.toLowerCase() === t.tag.toLowerCase() ? null : t.tag))}
+            >
+              <span className="m-tagname">{t.tag}</span>
+              <span className="m-tagcount">{t.count}</span>
+            </button>
+          ))}
+          <button className="m-tagmore" aria-label="展开全部标签" onClick={openTagPicker}>
+            <span>{allTags.length > tagShown ? `+${allTags.length - tagShown}` : ''}</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </button>
+          <div className="m-tagbar-ghost" aria-hidden="true">
+            {allTags.map((t) => (
+              <span key={t.tag} className="m-tagchip">
+                <span className="m-tagname">{t.tag}</span>
+                <span className="m-tagcount">{t.count}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
       <main className="m-main">
         {continueItem && !query && (
@@ -387,7 +484,7 @@ export function App() {
                     e.preventDefault();
                     setSheet(it);
                   }}
-                  onTouchStart={() => pressStart(it)}
+                  onTouchStart={(e) => pressStart(it, e.currentTarget)}
                   onTouchEnd={pressEnd}
                   onTouchMove={pressEnd}
                 >
@@ -439,9 +536,94 @@ export function App() {
             setSettingsOpen(false);
             setSmbOpen(true);
           }}
+          onOpenTrash={() => {
+            setSettingsOpen(false);
+            setTrashOpen(true);
+          }}
+          trashCount={trashed.length}
           backSignal={settingsBack}
         />
       )}
+
+      {tagPicker && (
+        <>
+          <div className="m-tagpanel-scrim" onClick={() => setTagPicker(false)} />
+          <div className="m-tagpanel down" style={{ top: tagPanelTop }} onClick={(e) => e.stopPropagation()}>
+            <div className="m-tagpanel-head">
+              <div className="m-smb-title">全部标签</div>
+              <span className="m-dim small">共 {allTags.length} 个</span>
+              <button className="m-icon" onClick={() => setTagPicker(false)} aria-label="关闭">
+                ✕
+              </button>
+            </div>
+            <div className="m-tagpanel-grid">
+              <button className={`m-tagchip ${tagFilter === null ? 'on' : ''}`} onClick={() => { setTagFilter(null); setTagPicker(false); }}>
+                全部
+              </button>
+              {allTags.map((t) => (
+                <button
+                  key={t.tag}
+                  className={`m-tagchip ${tagFilter && tagFilter.toLowerCase() === t.tag.toLowerCase() ? 'on' : ''}`}
+                  onClick={() => {
+                    setTagFilter(t.tag);
+                    setTagPicker(false);
+                  }}
+                >
+                  {t.tag}
+                  <span className="m-tagcount">{t.count}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+
+      {pop && (
+        <>
+          <div className="m-pop-bg" onClick={() => setPop(null)} />
+          <div
+            className="m-pop"
+            style={{
+              left: Math.min(Math.max(8, pop.x + pop.w + 8), window.innerWidth - 196),
+              top: Math.min(Math.max(8, pop.y), window.innerHeight - 220),
+            }}
+          >
+            <button
+              className="m-pop-item"
+              onClick={() => {
+                const it = pop.item;
+                setPop(null);
+                void openItem(it);
+              }}
+            >
+              阅读
+            </button>
+            <button
+              className="m-pop-item"
+              onClick={() => {
+                const it = pop.item;
+                setPop(null);
+                setSheet(it);
+              }}
+            >
+              详情
+            </button>
+            <button
+              className="m-pop-item danger"
+              onClick={() => {
+                const it = pop.item;
+                setPop(null);
+                mobileLibrary.trash(it.id);
+                toast.show('已移入回收站');
+              }}
+            >
+              移入回收站
+            </button>
+          </div>
+        </>
+      )}
+
+      {trashOpen && <TrashView onClose={() => setTrashOpen(false)} />}
 
       {smbOpen && (
         <SmbSheet
@@ -464,6 +646,25 @@ export function App() {
                 <div className="m-dim small">{sheet.ref.name}</div>
               </div>
             </div>
+            {(sheet.tags?.length ?? 0) > 0 && (
+              <>
+                <div className="m-dim small">文件内标签</div>
+                <div className="m-sheet-tags">
+                  {sheet.tags!.map((t) => (
+                    <button
+                      key={t}
+                      className="m-tagchip"
+                      onClick={() => {
+                        setSheet(null);
+                        setTagFilter(t);
+                      }}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
             <button className="m-sheet-btn" onClick={() => (setSheet(null), void openItem(sheet))}>
               阅读
             </button>
@@ -475,8 +676,16 @@ export function App() {
             <button className="m-sheet-btn" onClick={() => (setSheet(null), void mobileLibrary.add(sheet.ref))}>
               重新读取信息
             </button>
-            <button className="m-sheet-btn danger" onClick={() => (setSheet(null), void mobileLibrary.remove(sheet.id))}>
-              从书架移除
+            <button
+              className="m-sheet-btn danger"
+              onClick={() => {
+                const id = sheet.id;
+                setSheet(null);
+                mobileLibrary.trash(id);
+                toast.show('已移入回收站');
+              }}
+            >
+              移入回收站
             </button>
           </div>
         </div>

@@ -917,3 +917,231 @@ textarea {
   font-size: var(--fs-xl);
   font-weight: var(--fw-semibold);
 }
+
+/* ── 标签筛选条 ── */
+.m-tagbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0 calc(var(--sar) + 16px) var(--sp-3) calc(var(--sal) + 16px);
+  /* 只显示一行：溢出的标签由右侧"展开"承接，不做左右滑动 */
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+.m-tagbar .m-tagchip {
+  min-width: 0;
+  /* 放几个由 fitCount 算好，这里不能再压缩，否则名字会被截成「同…」 */
+  flex: none;
+}
+/* 只用来量宽度的副本：不可见、不占位 */
+.m-tagbar-ghost {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  display: flex;
+  gap: var(--sp-2);
+  visibility: hidden;
+  pointer-events: none;
+  /* 必须取自然宽度，否则在 overflow:hidden 的父级里会被压成 0 宽，量出来全是 0 */
+  width: max-content;
+  flex: none;
+}
+.m-tagbar-ghost > * {
+  flex: none;
+}
+.m-tagname {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m-tagmore {
+  flex: none;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 30px;
+  padding: 0 var(--sp-3) 0 var(--sp-4);
+  border-radius: var(--r-full);
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  color: var(--fg-secondary);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 展开后的二维标签面板：贴在标签条下方，从上往下展开 */
+.m-tagpanel-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  background: rgba(0, 0, 0, 0.28);
+}
+.m-tagpanel.down {
+  position: fixed;
+  z-index: 45;
+  left: calc(var(--sal) + 12px);
+  right: calc(var(--sar) + 12px);
+  max-height: min(70vh, 640px);
+  animation: m-drop-in 0.14s ease-out;
+}
+@keyframes m-drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+.m-tagpanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
+  border-radius: var(--r-xl, 20px);
+  background: var(--surface-raised);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-lg, 0 18px 48px rgba(0, 0, 0, 0.5));
+}
+.m-tagpanel-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.m-tagpanel-grid {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-content: flex-start;
+}
+
+/* 顶栏回收站按钮 */
+.m-trash-btn {
+  position: relative;
+}
+.m-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--r-full);
+  background: var(--accent);
+  color: #fff;
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+}
+.m-tagchip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 var(--sp-4);
+  border-radius: var(--r-full);
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--fg-secondary);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.m-tagchip.on {
+  border-color: transparent;
+  background: var(--accent-muted);
+  color: var(--accent);
+}
+.m-tagcount {
+  font-size: var(--fs-xs);
+  color: var(--fg-subtle);
+  font-variant-numeric: tabular-nums;
+}
+.m-tagchip.on .m-tagcount {
+  color: var(--accent);
+  opacity: 0.75;
+}
+.m-sheet-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-1);
+}
+
+/* ── 长按：卡片旁边的浮层菜单 ── */
+.m-pop-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background: rgba(0, 0, 0, 0.28);
+}
+.m-pop {
+  position: fixed;
+  z-index: 46;
+  width: 188px;
+  padding: var(--sp-2);
+  border-radius: var(--r-lg);
+  background: var(--surface-raised);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-lg, 0 16px 48px rgba(0, 0, 0, 0.5));
+  display: flex;
+  flex-direction: column;
+  animation: m-pop-in 0.12s ease-out;
+}
+@keyframes m-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+.m-pop-item {
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  text-align: left;
+  padding: 11px var(--sp-4);
+  border-radius: var(--r-md);
+  font-size: var(--fs-md);
+}
+.m-pop-item:active {
+  background: var(--surface-hover);
+}
+.m-pop-item.danger {
+  color: var(--danger, #ff7b7b);
+}
+
+/* ── 回收站 ── */
+.m-trash-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.m-trash-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-4) 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.m-trash-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.m-trash-title {
+  font-size: var(--fs-md);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m-btn.ghost.danger {
+  color: var(--danger, #ff7b7b);
+}
+.m-set-action.danger {
+  color: var(--danger, #ff7b7b);
+}

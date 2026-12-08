@@ -16,6 +16,8 @@ export interface MobileItem {
   /** 卷号（MCOMIC 元数据），用于同系列排序 */
   volume?: number | null;
   direction: ReadingDirection;
+  /** 文件内置标签（MCOMIC 的 meta.tags），其他格式为空 */
+  tags?: string[];
   pageCount: number;
   addedAt: number;
   lastOpenedAt?: number;
@@ -23,6 +25,8 @@ export interface MobileItem {
   bookmarks?: string[];
   missing?: boolean;
   error?: string;
+  /** 在回收站里：保留条目与文件，只是不显示在书架，清空回收站才真删 */
+  deletedAt?: number;
 }
 
 export type SortKey = 'recent' | 'added' | 'title';
@@ -160,6 +164,53 @@ export const mobileLibrary = {
     void this.put({ ...it, ...p });
   },
 
+  /** 移入回收站：只打标记，文件和数据都还在 */
+  trash(id: string) {
+    this.patch(id, { deletedAt: Date.now() });
+  },
+
+  /** 从回收站恢复 */
+  restore(id: string) {
+    this.patch(id, { deletedAt: undefined });
+  },
+
+  /** 真删除：连同拷贝进来的文件一起删 */
+  async purge(id: string) {
+    await this.remove(id);
+  },
+
+  /** 清空回收站 */
+  async emptyTrash(): Promise<number> {
+    const doomed = state.items.filter((i) => i.deletedAt);
+    for (const it of doomed) await this.remove(it.id);
+    return doomed.length;
+  },
+
+  /**
+   * 补读文件内标签。老版本入库时没存 tags，这里对缺少字段的书补一遍；
+   * 只改 tags，不碰标题、进度、书签。
+   */
+  async backfillTags(): Promise<number> {
+    const todo = state.items.filter((i) => i.tags === undefined && i.kind === 'mcomic' && !i.missing);
+    let n = 0;
+    for (const it of todo) {
+      let reader;
+      try {
+        reader = await files.open(it.ref);
+        const head = await reader.read(0, 8);
+        if (head[0] !== 0x4d || head[1] !== 0x43) continue;
+        const a = await Archive.open(reader);
+        this.patch(it.id, { tags: a.meta.tags ?? [] });
+        n++;
+      } catch {
+        // 读不出来就留空，下次启动再试
+      } finally {
+        await reader?.close?.().catch(() => undefined);
+      }
+    }
+    return n;
+  },
+
   async remove(id: string) {
     const it = state.items.find((x) => x.id === id);
     await idbDelete('items', id);
@@ -187,6 +238,9 @@ export const mobileLibrary = {
       addedAt: prev?.addedAt ?? Date.now(),
       lastOpenedAt: prev?.lastOpenedAt,
       progress: prev?.progress,
+      bookmarks: prev?.bookmarks,
+      tags: prev?.tags,
+      deletedAt: prev?.deletedAt,
     };
     let reader;
     try {
@@ -201,6 +255,7 @@ export const mobileLibrary = {
         it.series = a.meta.series;
         it.volume = a.meta.volume ?? null;
         it.direction = a.meta.readingDirection;
+        it.tags = a.meta.tags ?? [];
         it.pageCount = a.pageCount;
         const c = await readCover(reader);
         if (c) cover = new Blob([c.bytes as BlobPart], { type: c.mime });

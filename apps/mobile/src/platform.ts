@@ -42,6 +42,8 @@ export interface MobileFiles {
   localUsage(): Promise<{ booksBytes: number; booksCount: number }>;
   /** 删掉应用目录里已不在书架的拷贝 */
   pruneCopies(keep: string[]): Promise<{ bytes: number; count: number }>;
+  /** 系统是否深色（权威来源，WebView 的媒体查询会失真） */
+  systemDark(): Promise<boolean>;
 }
 
 // ───────────────────────── Android 原生插件 ─────────────────────────
@@ -85,6 +87,7 @@ interface SumiFilesPlugin {
   }): Promise<SmbFoundBook>;
   localUsage(): Promise<{ booksBytes: number; booksCount: number }>;
   pruneCopies(o: { keep: string[] }): Promise<{ bytes: number; count: number }>;
+  systemTheme(): Promise<{ dark: boolean }>;
   smbDownload(o: {
     host: string;
     port: number;
@@ -265,6 +268,9 @@ const androidFiles: MobileFiles = {
   async pruneCopies(keep) {
     return SumiFiles.pruneCopies({ keep });
   },
+  async systemDark() {
+    return (await SumiFiles.systemTheme()).dark;
+  },
   async smbDownload(profile, path, name) {
     const r = await SumiFiles.smbDownload({
       host: profile.host,
@@ -360,6 +366,9 @@ const webFiles: MobileFiles = {
   },
   async pruneCopies() {
     return { bytes: 0, count: 0 };
+  },
+  async systemDark() {
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true;
   },
   async onHardwareKey() {
     return () => undefined;

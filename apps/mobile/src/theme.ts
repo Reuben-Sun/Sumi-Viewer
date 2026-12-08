@@ -1,5 +1,6 @@
 import { App as CapApp } from '@capacitor/app';
 import { SystemBars, SystemBarsStyle } from '@capacitor/core';
+import { files } from './platform';
 
 export type ThemePref = 'system' | 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
@@ -9,6 +10,8 @@ const MEDIA = '(prefers-color-scheme: light)';
 
 let current: ThemePref = 'system';
 let media: MediaQueryList | null = null;
+/** 系统深浅的权威值，启动与回到前台时向原生问一次 */
+let systemDark = true;
 
 /** 跟随系统时问系统；否则用用户选的 */
 export function resolveTheme(pref: ThemePref, system: ResolvedTheme): ResolvedTheme {
@@ -16,8 +19,23 @@ export function resolveTheme(pref: ThemePref, system: ResolvedTheme): ResolvedTh
 }
 
 function systemTheme(): ResolvedTheme {
-  if (typeof window === 'undefined' || !window.matchMedia) return 'dark';
-  return window.matchMedia(MEDIA).matches ? 'light' : 'dark';
+  return systemDark ? 'dark' : 'light';
+}
+
+/** 问原生当前是不是深色；拿不到才退回媒体查询 */
+export async function syncSystemTheme(): Promise<ResolvedTheme> {
+  try {
+    systemDark = await files.systemDark();
+  } catch {
+    systemDark = typeof window !== 'undefined' && window.matchMedia ? !window.matchMedia(MEDIA).matches : true;
+  }
+  return systemTheme();
+}
+
+/** 重新按系统主题应用一遍（回到前台时用） */
+export async function refreshTheme(pref: ThemePref): Promise<ResolvedTheme> {
+  await syncSystemTheme();
+  return applyTheme(pref);
 }
 
 /** 把主题落到 DOM（:root[data-theme]）与系统栏；返回实际生效的取值 */
@@ -45,19 +63,19 @@ export function applyTheme(pref: ThemePref): ResolvedTheme {
 }
 
 /**
- * 系统主题变化时（跟随系统才动）。
+ * 跟随系统时，系统主题变了要跟上。
  *
- * WebView 的 prefers-color-scheme 在系统切换后可能落后几秒甚至一直是旧值，
- * 所以除了 change 事件，回到前台、页面重新可见时也重算一次。
+ * WebView 的 prefers-color-scheme 会滞后甚至长期返回旧值，所以这里以原生
+ * 的 uiMode 为准：change 事件、回到前台、页面重新可见时都重新问一次。
  */
 export function watchSystemTheme(onChange: (t: ResolvedTheme) => void): () => void {
-  if (typeof window === 'undefined' || !window.matchMedia) return () => undefined;
-  media = window.matchMedia(MEDIA);
+  if (typeof window === 'undefined') return () => undefined;
+  media = window.matchMedia?.(MEDIA) ?? null;
   const refresh = () => {
     if (current !== 'system') return;
-    onChange(applyTheme('system'));
+    void refreshTheme('system').then(onChange);
   };
-  media.addEventListener('change', refresh);
+  media?.addEventListener('change', refresh);
   const onVisible = () => {
     if (document.visibilityState === 'visible') refresh();
   };
