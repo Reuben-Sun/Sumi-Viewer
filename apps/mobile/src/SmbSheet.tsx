@@ -3,7 +3,6 @@ import { errText } from './err';
 import { mobileLibrary } from './library';
 import { files } from './platform';
 import {
-  buildSmbUri,
   joinPath,
   normalizePath,
   parentPath,
@@ -146,19 +145,34 @@ export function SmbSheet({ onClose, onImported }: { onClose: () => void; onImpor
     setView('login');
   };
 
+  /**
+   * 导入 = 先把文件拷进应用私有目录，再按本地文件入库。
+   * 拷贝后断网也能看，读性能和本地书一样；不再是 smb:// 引用。
+   */
   const importSelected = async () => {
     if (!profile) return;
     const picked = pickBooks(entries).filter((e) => sel.has(e.name));
     if (!picked.length) return;
-    setBusy(`正在导入 ${picked.length} 本…`);
+    const refs: { uri: string; name: string; size: number }[] = [];
+    const failed: string[] = [];
     try {
-      const refs = picked.map((e) => ({
-        uri: buildSmbUri(profile, joinPath(path, e.name)),
-        name: e.name,
-        size: e.size,
-      }));
+      for (const [i, e] of picked.entries()) {
+        setBusy(`正在拷贝 ${i + 1}/${picked.length}${picked.length > 1 ? ` · ${e.name}` : ''}`);
+        try {
+          const local = await files.smbDownload(profile, joinPath(path, e.name), e.name);
+          refs.push(local);
+        } catch (err) {
+          failed.push(`${e.name}：${errText(err)}`);
+        }
+      }
+      if (!refs.length) {
+        setError(`拷贝失败\n${failed.join('\n')}`);
+        return;
+      }
+      setBusy(`正在读取 ${refs.length} 本…`);
       const items = await mobileLibrary.importPicked(refs);
-      onImported(items.filter((i) => !i.error).length);
+      const ok = items.filter((i) => !i.error).length;
+      onImported(ok);
       onClose();
     } catch (e) {
       setError(errText(e));

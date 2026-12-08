@@ -4,6 +4,7 @@ import { configurePdf, externalNav, Icon, nextInSeries, openBook, Reader, type B
 import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { App as CapApp } from '@capacitor/app';
 import { brightnessToPercent, percentToBrightness, MIN_BRIGHTNESS_PERCENT } from './brightness';
+import { SettingsView } from './SettingsView';
 import { SmbSheet } from './SmbSheet';
 import { errText } from './err';
 import { files, type BookRef } from './platform';
@@ -55,6 +56,7 @@ export function App() {
   const [sheet, setSheet] = useState<MobileItem | null>(null);
   const [brightnessOpen, setBrightnessOpen] = useState(false);
   const [smbOpen, setSmbOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const toast = useToast();
   const openedRef = useRef<Opened | null>(null);
   openedRef.current = opened;
@@ -95,8 +97,9 @@ export function App() {
         mobileLibrary.patch(item.id, { lastOpenedAt: Date.now(), missing: false, error: undefined });
         setOpened({ item, source, initialPage });
         if (prev) await prev.source.close().catch(() => undefined);
-        void files.keepScreenOn(true);
-        void files.setVolumeKeys(true);
+        const prefs = mobileLibrary.state;
+        void files.keepScreenOn(prefs.keepAwake);
+        void files.setVolumeKeys(prefs.volumeKeys);
         void files.setBrightness(mobileLibrary.state.brightness ?? -1);
       } catch (e) {
         console.error('[sumi] open failed', e);
@@ -174,6 +177,7 @@ export function App() {
     if (!files.native) return;
     const h = CapApp.addListener('backButton', () => {
       if (openedRef.current) void closeReader();
+      else if (settingsOpen) setSettingsOpen(false);
       else if (smbOpen) setSmbOpen(false);
       else if (sheet) setSheet(null);
       else if (searching) {
@@ -184,7 +188,7 @@ export function App() {
     return () => {
       void h.then((x) => x.remove());
     };
-  }, [closeReader, sheet, searching, smbOpen]);
+  }, [closeReader, sheet, searching, smbOpen, settingsOpen]);
 
   const pick = async (folder = false) => {
     try {
@@ -310,9 +314,9 @@ export function App() {
           </>
         ) : (
           <>
-            <div className="m-brand">
+            <button className="m-brand m-brand-btn" aria-label="设置" onClick={() => setSettingsOpen(true)}>
               <span className="m-mark">墨</span>书架
-            </div>
+            </button>
             <button className="m-icon" aria-label="搜索" onClick={() => setSearching(true)}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <circle cx="11" cy="11" r="7" />
@@ -417,6 +421,17 @@ export function App() {
           </svg>
         </button>
       </div>
+
+      {settingsOpen && (
+        <SettingsView
+          onClose={() => setSettingsOpen(false)}
+          onChanged={(m) => toast.show(m)}
+          onOpenSmb={() => {
+            setSettingsOpen(false);
+            setSmbOpen(true);
+          }}
+        />
+      )}
 
       {smbOpen && (
         <SmbSheet

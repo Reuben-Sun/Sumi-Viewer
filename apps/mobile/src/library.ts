@@ -34,9 +34,30 @@ interface State {
   /** 阅读亮度：-1 = 跟随系统，0.05~1 = 固定 */
   brightness: number;
   sort: SortKey;
+  /** 阅读时音量键翻页 */
+  volumeKeys: boolean;
+  /** 阅读时屏幕常亮 */
+  keepAwake: boolean;
 }
 
-let state: State = { items: [], loaded: false, importing: null, readerSettings: {}, brightness: -1, sort: 'recent' };
+export interface StoredSettings {
+  readerSettings?: Partial<ReaderSettings>;
+  sort?: SortKey;
+  brightness?: number;
+  volumeKeys?: boolean;
+  keepAwake?: boolean;
+}
+
+let state: State = {
+  items: [],
+  loaded: false,
+  importing: null,
+  readerSettings: {},
+  brightness: -1,
+  sort: 'recent',
+  volumeKeys: true,
+  keepAwake: true,
+};
 const listeners = new Set<() => void>();
 const set = (p: Partial<State>) => {
   state = { ...state, ...p };
@@ -91,13 +112,15 @@ export function thumbUrl(id: string): Promise<string | null> {
 export const mobileLibrary = {
   async load() {
     const items = await idbAll<MobileItem>('items');
-    const kv = (await idbGet<{ readerSettings?: Partial<ReaderSettings>; sort?: SortKey; brightness?: number }>('kv', 'settings')) ?? {};
+    const kv = (await idbGet<StoredSettings>('kv', 'settings')) ?? {};
     set({
       items,
       loaded: true,
       readerSettings: kv.readerSettings ?? {},
       brightness: typeof kv.brightness === 'number' ? kv.brightness : -1,
       sort: kv.sort ?? 'recent',
+      volumeKeys: kv.volumeKeys ?? true,
+      keepAwake: kv.keepAwake ?? true,
     });
   },
 
@@ -105,9 +128,16 @@ export const mobileLibrary = {
     return state;
   },
 
-  saveSettings(p: { readerSettings?: Partial<ReaderSettings>; sort?: SortKey; brightness?: number }) {
+  saveSettings(p: Partial<StoredSettings>) {
     set(p);
-    void idbPut('kv', 'settings', { readerSettings: state.readerSettings, sort: state.sort, brightness: state.brightness });
+    const stored: StoredSettings = {
+      readerSettings: state.readerSettings,
+      sort: state.sort,
+      brightness: state.brightness,
+      volumeKeys: state.volumeKeys,
+      keepAwake: state.keepAwake,
+    };
+    void idbPut('kv', 'settings', stored);
   },
 
   async put(it: MobileItem) {

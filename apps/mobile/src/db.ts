@@ -34,3 +34,14 @@ export const idbGet = <T>(store: Store, key: string) => tx<T | undefined>(store,
 export const idbPut = (store: Store, key: string, value: unknown) => tx(store, 'readwrite', (s) => s.put(value, key)).then(() => undefined);
 export const idbDelete = (store: Store, key: string) => tx(store, 'readwrite', (s) => s.delete(key)).then(() => undefined);
 export const idbAll = <T>(store: Store) => tx<T[]>(store, 'readonly', (s) => s.getAll());
+
+export const idbClear = (store: Store) =>
+  db().then(
+    (d) =>
+      new Promise<void>((resolve, reject) => {
+        const t = d.transaction(store, 'readwrite');
+        const r = t.objectStore(store).clear();
+        r.onsuccess = () => resolve();
+        r.onerror = () => reject(r.error);
+      }),
+  );

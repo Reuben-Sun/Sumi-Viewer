@@ -379,6 +379,114 @@ public class SumiFilesPlugin extends Plugin {
         }
     }
 
+    /**
+     * 把 SMB 上的文件拷贝进应用私有目录，返回 file:// URI。
+     *
+     * 导入走拷贝而不是存 smb:// 引用：拷完就是本地文件，断网能看，
+     * 也不会因为服务器在盘里改了大小而打不开。同名同大小视为已拷过，直接复用。
+     */
+    @PluginMethod
+    public void smbDownload(PluginCall call) {
+        String host = call.getString("host");
+        String share = call.getString("share");
+        String path = call.getString("path");
+        String name = call.getString("name");
+        if (host == null || share == null || path == null || name == null) {
+            call.reject("参数不全");
+            return;
+        }
+        int port = call.getInt("port", 445);
+        String domain = call.getString("domain", "");
+        String user = call.getString("user", "");
+        String pass = call.getString("pass", "");
+        // 只取文件名，别让 path 里的 .. 之类跑出目录
+        String safe = name.replace('/', '_').replace('\\', '_');
+        if (safe.isEmpty() || safe.startsWith(".")) {
+            call.reject("文件名不可用：" + name);
+            return;
+        }
+        File target = new File(booksDir(), safe);
+        try {
+            long size;
+            if (target.exists() && target.length() > 0) {
+                size = target.length();
+            } else {
+                size = Smb.copyTo(host, port, share, path, domain, user, pass, target);
+            }
+            JSObject ret = new JSObject();
+            ret.put("uri", Uri.fromFile(target).toString());
+            ret.put("name", safe);
+            ret.put("size", size);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject(smbMessage(e), "ESMB", e);
+        }
+    }
+
+    /**
+     * 应用私有目录里拷贝进来的书占多少。
+     *
+     * IndexedDB 的配额统计看不到这块（那是系统文件，不是浏览器存储），
+     * 而从 SMB / 外部选择器拷进来的书都在这儿，得单独数。
+     */
+    @PluginMethod
+    public void localUsage(PluginCall call) {
+        long bytes = 0;
+        int count = 0;
+        File[] files = booksDir().listFiles();
+        if (files != null) {
+            for (File f : files) {
+                if (f.isFile() && !f.getName().endsWith(".part")) {
+                    bytes += f.length();
+                    count++;
+                }
+            }
+        }
+        JSObject ret = new JSObject();
+        ret.put("booksBytes", bytes);
+        ret.put("booksCount", count);
+        call.resolve(ret);
+    }
+
+    /**
+     * 删掉应用目录里已经不在书架上的拷贝（换版本、导入失败、重复导入都会留下）。
+     * keep 传书架里在用的 file:// URI。
+     */
+    @PluginMethod
+    public void pruneCopies(PluginCall call) {
+        JSArray keepUris = call.getArray("keep");
+        java.util.Set<String> keep = new java.util.HashSet<>();
+        if (keepUris != null) {
+            try {
+                for (int i = 0; i < keepUris.length(); i++) {
+                    String u = keepUris.getString(i);
+                    if (u == null) continue;
+                    keep.add(new File(Uri.parse(u).getPath()).getAbsolutePath());
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        long bytes = 0;
+        int count = 0;
+        File[] files = booksDir().listFiles();
+        if (files != null) {
+            for (File f : files) {
+                if (!f.isFile()) continue;
+                if (f.getName().endsWith(".part") || !keep.contains(f.getAbsolutePath())) {
+                    long len = f.length();
+                    if (f.delete()) {
+                        bytes += len;
+                        count++;
+                    }
+                }
+            }
+        }
+        JSObject ret = new JSObject();
+        ret.put("bytes", bytes);
+        ret.put("count", count);
+        call.resolve(ret);
+    }
+
     /** 局域网里自动找 SMB 服务器（mDNS + NetBIOS 广播） */
     @PluginMethod
     public void smbDiscover(PluginCall call) {

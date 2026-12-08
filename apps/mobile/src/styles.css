@@ -623,3 +623,214 @@ textarea {
   padding: var(--sp-2) 0;
   cursor: pointer;
 }
+
+/* ── 设置页 ── */
+.m-brand-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+}
+.m-brand-btn:active {
+  opacity: 0.6;
+}
+.m-settings {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  background: var(--canvas);
+  animation: m-slide-in 0.18s ease-out;
+}
+@keyframes m-slide-in {
+  from {
+    transform: translateX(-12px);
+    opacity: 0;
+  }
+}
+.m-set-header {
+  gap: var(--sp-3);
+}
+.m-set-header .m-back {
+  margin-left: -8px;
+}
+.m-set-main {
+  padding-bottom: calc(var(--sab) + 48px);
+}
+.m-set-group {
+  margin: 0 0 var(--sp-7);
+}
+.m-set-group h2 {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.06em;
+  color: var(--fg-subtle);
+  text-transform: uppercase;
+}
+.m-set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  min-height: 48px;
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.m-set-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.m-set-row:last-child {
+  border-bottom: 0;
+}
+.m-set-slider {
+  padding: var(--sp-2) 0 var(--sp-3);
+}
+.m-set-slider input {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.m-set-action {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: var(--fs-md);
+  padding: 6px 0 6px 12px;
+}
+.m-set-action:disabled {
+  color: var(--fg-subtle);
+}
+.m-set-action.danger {
+  color: #ff7b7b;
+}
+.m-set-profile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--hairline);
+  font-size: var(--fs-md);
+  min-width: 0;
+}
+.m-set-profile > div {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.m-switch {
+  flex: none;
+  width: 46px;
+  height: 28px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  position: relative;
+  transition: background 0.15s;
+}
+.m-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--fg-subtle);
+  transition: transform 0.15s, background 0.15s;
+}
+.m-switch.on {
+  background: var(--accent);
+  border-color: transparent;
+}
+.m-switch.on::after {
+  transform: translateX(18px);
+  background: #fff;
+}
+.m-usage-bar {
+  display: flex;
+  height: 10px;
+  border-radius: var(--r-full);
+  overflow: hidden;
+  background: var(--surface);
+  margin: var(--sp-2) 0 var(--sp-3);
+}
+.m-usage-seg.thumbs {
+  background: var(--accent);
+}
+.m-usage-seg.meta {
+  background: color-mix(in oklab, var(--accent) 55%, var(--fg));
+}
+.m-usage-seg.files {
+  background: color-mix(in oklab, var(--accent) 30%, var(--fg-subtle));
+}
+.m-usage-seg.kv {
+  background: var(--fg-subtle);
+}
+.m-usage-total {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+.m-usage-list {
+  list-style: none;
+  margin: 0 0 var(--sp-3);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  font-size: var(--fs-md);
+}
+.m-usage-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.m-usage-list .m-dim {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.m-usage-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.m-usage-dot.thumbs {
+  background: var(--accent);
+}
+.m-usage-dot.meta {
+  background: color-mix(in oklab, var(--accent) 55%, var(--fg));
+}
+.m-usage-dot.files {
+  background: color-mix(in oklab, var(--accent) 30%, var(--fg-subtle));
+}
+.m-usage-dot.kv {
+  background: var(--fg-subtle);
+}
+.m-set-note {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--fs-sm);
+  color: var(--fg-muted);
+  line-height: var(--lh-normal);
+}
+.m-set-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+.m-set-actions .m-btn {
+  flex: 1;
+}
+.m-usage-seg.local {
+  background: color-mix(in oklab, var(--accent) 75%, #fff);
+}
+.m-usage-dot.local {
+  background: color-mix(in oklab, var(--accent) 75%, #fff);
+}

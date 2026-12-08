@@ -1,6 +1,11 @@
 package com.sumi.viewer;
 
+import java.io.BufferedOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
@@ -188,7 +193,9 @@ public final class Smb {
     static int openWith(CIFSContext ctx, String host, int port, String share, String path) throws IOException {
         SmbFile target = new SmbFile(url(host, port, share, path), ctx);
         final SmbRandomAccessFile raf = new SmbRandomAccessFile(target, "r");
-        final long size = raf.length();
+        long len = raf.length();
+        if (len <= 0) len = probeSize(raf);
+        final long size = len;
         int id = FileHandles.put(new FileHandles.Source() {
             @Override
             public long size() {
@@ -233,6 +240,23 @@ public final class Smb {
         if (!f.exists()) throw new IOException("文件不存在：" + path);
         if (f.isDirectory()) throw new IOException("这是一个目录：" + path);
         return f.length();
+    }
+
+    /**
+     * 有些服务端（群晖、部分老 Samba）QUERY_INFO 里 EndOfFile 给 0，
+     * 这时顺着读到文件尾数一遍——只在这条路径上发生，正常情况不会多读。
+     */
+    static long probeSize(SmbRandomAccessFile raf) throws IOException {
+        byte[] buf = new byte[64 * 1024];
+        long total = 0;
+        raf.seek(0);
+        while (true) {
+            int n = raf.read(buf, 0, buf.length);
+            if (n <= 0) break;
+            total += n;
+        }
+        raf.seek(0);
+        return total;
     }
 
     // ── 自动配置：用户只填账号密码 ────────────────────────────
@@ -345,6 +369,73 @@ public final class Smb {
             if (hit != null) return hit;
         }
         return null;
+    }
+
+    /**
+     * 把共享里的文件拷到本地目录（导入用）。
+     *
+     * 拷一份而不是存 smb:// 引用：拷贝后阅读、封面、跳页都走本地 IO，
+     * 断网也能看；代价是要占手机空间，所以调用方会显示占用。
+     */
+    public static long copyTo(String host, int port, String share, String path,
+                              String domain, String user, String pass, File dest) throws Exception {
+        return exec(domain, user, pass, ctx -> {
+            SmbFile src = new SmbFile(url(host, port, share, path), ctx);
+            if (!src.exists()) throw new IOException("文件不存在：" + path);
+            if (src.isDirectory()) throw new IOException("这是一个目录：" + path);
+
+            File parent = dest.getParentFile();
+            if (parent != null && !parent.exists() && !parent.mkdirs() && !parent.exists()) {
+                throw new IOException("建不了目录：" + parent);
+            }
+            // 先写临时文件再改名：中途失败不会留下半个文件被当成书
+            File tmp = new File(dest.getPath() + ".part");
+            long total = 0;
+            // 用随机读顺序抄，而不是 getInputStream：后者在部分 NAS 上协商出来读不到数据
+            SmbRandomAccessFile raf = new SmbRandomAccessFile(src, "r");
+            try (OutputStream out = new BufferedOutputStream(new FileOutputStream(tmp), 256 * 1024)) {
+                long len = raf.length();
+                byte[] buf = new byte[256 * 1024];
+                if (len <= 0) {
+                    // 服务器不给大小：一直读到 EOF
+                    raf.seek(0);
+                    int n;
+                    while ((n = raf.read(buf)) > 0) {
+                        out.write(buf, 0, n);
+                        total += n;
+                    }
+                } else {
+                    long off = 0;
+                    while (off < len) {
+                        int want = (int) Math.min(buf.length, len - off);
+                        raf.seek(off);
+                        int n = raf.read(buf, 0, want);
+                        if (n <= 0) break;
+                        out.write(buf, 0, n);
+                        off += n;
+                        total += n;
+                    }
+                }
+            } catch (Exception e) {
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+                throw e;
+            } finally {
+                raf.close();
+            }
+            if (total <= 0) {
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+                throw new IOException("读出 0 字节，可能没有读权限");
+            }
+            if (!tmp.renameTo(dest)) {
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+                throw new IOException("写不进目标文件：" + dest.getName());
+            }
+            // 拷贝后清一下属性缓存，免得后面读到的还是旧大小
+            return total;
+        });
     }
 
     static String joinPath(String dir, String name) {

@@ -17,12 +17,18 @@ export const smbProfiles = {
   },
 
   async load(): Promise<void> {
-    profiles = (await idbGet<SmbProfile[]>('kv', KEY)) ?? [];
+    // 读失败时不要用空列表覆盖内存里的配置，否则下一次 save 会把用户存的服务器抹掉
+    const list = await idbGet<SmbProfile[]>('kv', KEY).catch(() => undefined);
+    if (Array.isArray(list)) profiles = list;
   },
 
   async save(next: SmbProfile[]): Promise<void> {
     profiles = next;
-    await idbPut('kv', KEY, next);
+    try {
+      await idbPut('kv', KEY, next);
+    } catch (e) {
+      console.warn('[sumi] 保存 SMB 配置失败', e);
+    }
   },
 
   async add(p: SmbProfile): Promise<void> {

@@ -36,6 +36,12 @@ export interface MobileFiles {
   smbDiscover(timeoutMs?: number): Promise<SmbDiscovered[]>;
   /** SMB：只给账号密码，自动探出共享与漫画目录 */
   smbAutoConfig(host: string, port: number, domain: string, user: string, pass: string): Promise<SmbFoundBook>;
+  /** SMB：把文件拷进应用私有目录，返回本地 file:// 引用（导入用） */
+  smbDownload(profile: SmbProfile, path: string, name: string): Promise<BookRef>;
+  /** 应用私有目录里拷贝进来的书占多少（IndexedDB 的配额统计看不到这块） */
+  localUsage(): Promise<{ booksBytes: number; booksCount: number }>;
+  /** 删掉应用目录里已不在书架的拷贝 */
+  pruneCopies(keep: string[]): Promise<{ bytes: number; count: number }>;
 }
 
 // ───────────────────────── Android 原生插件 ─────────────────────────
@@ -77,6 +83,18 @@ interface SumiFilesPlugin {
     user: string;
     pass: string;
   }): Promise<SmbFoundBook>;
+  localUsage(): Promise<{ booksBytes: number; booksCount: number }>;
+  pruneCopies(o: { keep: string[] }): Promise<{ bytes: number; count: number }>;
+  smbDownload(o: {
+    host: string;
+    port: number;
+    share: string;
+    path: string;
+    name: string;
+    domain: string;
+    user: string;
+    pass: string;
+  }): Promise<{ uri: string; name: string; size: number }>;
   smbStat(o: {
     host: string;
     port: number;
@@ -241,6 +259,23 @@ const androidFiles: MobileFiles = {
   async smbAutoConfig(host, port, domain, user, pass) {
     return SumiFiles.smbAutoConfig({ host, port, domain, user, pass });
   },
+  async localUsage() {
+    return SumiFiles.localUsage();
+  },
+  async pruneCopies(keep) {
+    return SumiFiles.pruneCopies({ keep });
+  },
+  async smbDownload(profile, path, name) {
+    const r = await SumiFiles.smbDownload({
+      host: profile.host,
+      port: profile.port,
+      share: profile.share.replace(/^\/+/, ''),
+      path,
+      name,
+      ...credsOf(profile),
+    });
+    return { uri: r.uri, name: r.name ?? name, size: r.size ?? 0 };
+  },
   async onHardwareKey(cb) {
     const h = await SumiFiles.addListener('hardwareKey', cb);
     return () => void h.remove();
@@ -316,6 +351,15 @@ const webFiles: MobileFiles = {
   },
   async smbAutoConfig() {
     throw new Error('浏览器里不支持 SMB，请用 Android 客户端');
+  },
+  async smbDownload() {
+    throw new Error('浏览器里不支持 SMB，请用 Android 客户端');
+  },
+  async localUsage() {
+    return { booksBytes: 0, booksCount: 0 };
+  },
+  async pruneCopies() {
+    return { bytes: 0, count: 0 };
   },
   async onHardwareKey() {
     return () => undefined;
