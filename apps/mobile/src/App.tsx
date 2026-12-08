@@ -269,23 +269,41 @@ export function App() {
 
   useLayoutEffect(() => {
     const bar = tagbarRef.current;
-    const ghost = bar?.querySelector<HTMLElement>('.m-tagbar-ghost');
-    if (!bar || !ghost) return;
+    if (!bar) return;
+    let cancelled = false;
+    let raf = 0;
+    let tries = 0;
+
     const measure = () => {
-      const widths = [...ghost.children].map((c) => (c as HTMLElement).offsetWidth);
-      // 量不到宽度（隐藏/还没布局）就退回保守值，别把全部标签都塞进一行
-      if (widths.every((w) => w === 0)) {
-        setTagShown(4);
+      if (cancelled) return;
+      const ghost = bar.querySelector<HTMLElement>('.m-tagbar-ghost');
+      const widths = ghost ? [...ghost.children].map((c) => (c as HTMLElement).offsetWidth) : [];
+      // 刚挂载（例如从阅读器回到书架）时还没布局，量出来全是 0。
+      // 这时不要退回保守值，等下一帧再量，最多试 6 帧。
+      if (!widths.length || widths.every((w) => w === 0)) {
+        if (tries++ < 6) raf = requestAnimationFrame(measure);
         return;
       }
       const more = bar.querySelector<HTMLElement>('.m-tagmore')?.offsetWidth ?? 56;
-      // 扣掉「展开」按钮和它前面的间距
       setTagShown(Math.max(1, Math.min(allTags.length, fitCount(widths, bar.clientWidth - more - 8, 8))));
     };
+
     measure();
-    const ro = new ResizeObserver(measure);
+    const ro = new ResizeObserver(() => {
+      tries = 0;
+      measure();
+    });
     ro.observe(bar);
-    return () => ro.disconnect();
+    // 字体加载完宽度会变，再量一次
+    void document.fonts?.ready.then(() => {
+      tries = 0;
+      measure();
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
   }, [allTags, tagFilter]);
 
   const items = useMemo(() => {
