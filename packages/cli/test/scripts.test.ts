@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -12,7 +13,8 @@ import { describe, expect, it } from 'vitest';
  * 规则：npm script 里需要带空格的参数，要么用双引号，要么干脆写个 node 脚本
  * 走 API（如 packages/cli/build.mjs），不要用单引号。
  */
-const root = new URL('../../../', import.meta.url).pathname;
+// URL.pathname 在 Windows 上是 "/C:/..."（前导斜杠 + 正斜杠），不能直接当路径用
+const root = fileURLToPath(new URL('../../../', import.meta.url));
 
 function manifests(): string[] {
   const out = [join(root, 'package.json')];

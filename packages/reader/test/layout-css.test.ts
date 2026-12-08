@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const css = readFileSync(new URL('../src/reader.css', import.meta.url), 'utf8');
+// Windows 上 core.autocrlf 会把 CSS 检出成 CRLF，多行选择器里的 "\n" 会对不上
+const css = readFileSync(new URL('../src/reader.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 const rule = (sel: string) => {
   const re = new RegExp(`${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`, 's');
