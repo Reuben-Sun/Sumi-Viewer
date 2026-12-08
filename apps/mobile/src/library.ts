@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { Archive, readCover, type ReadingDirection } from '@sumi/core';
 import { openBook, stripExt, type ReaderSettings } from '@sumi/reader';
 import { errText } from './err';
+import type { ThemePref } from './theme';
 import { files, type BookRef } from './platform';
 import { idbAll, idbDelete, idbGet, idbPut } from './db';
 
@@ -38,6 +39,8 @@ interface State {
   volumeKeys: boolean;
   /** 阅读时屏幕常亮 */
   keepAwake: boolean;
+  /** 主题：跟随系统 / 浅色 / 深色 */
+  theme: ThemePref;
 }
 
 export interface StoredSettings {
@@ -46,6 +49,7 @@ export interface StoredSettings {
   brightness?: number;
   volumeKeys?: boolean;
   keepAwake?: boolean;
+  theme?: ThemePref;
 }
 
 let state: State = {
@@ -57,6 +61,7 @@ let state: State = {
   sort: 'recent',
   volumeKeys: true,
   keepAwake: true,
+  theme: 'system',
 };
 const listeners = new Set<() => void>();
 const set = (p: Partial<State>) => {
@@ -121,6 +126,7 @@ export const mobileLibrary = {
       sort: kv.sort ?? 'recent',
       volumeKeys: kv.volumeKeys ?? true,
       keepAwake: kv.keepAwake ?? true,
+      theme: kv.theme ?? 'system',
     });
   },
 
@@ -136,6 +142,7 @@ export const mobileLibrary = {
       brightness: state.brightness,
       volumeKeys: state.volumeKeys,
       keepAwake: state.keepAwake,
+      theme: state.theme,
     };
     void idbPut('kv', 'settings', stored);
   },

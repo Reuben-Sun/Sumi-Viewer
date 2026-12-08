@@ -1,9 +1,9 @@
 /* 阅读器：跟随宿主页面的设计令牌（各应用的 tokens.css）。
    未定义时回落到内置的深色值，保证单独引用也可用。 */
 .sumi-reader {
-  --sumi-canvas: #0d0f12;
-  --sumi-chrome: #16181c;
-  --sumi-chrome: #16181c;
+  /* 画布底色跟随主题：浅色模式下是浅灰，深色模式下是更暗的底 */
+  --sumi-canvas: var(--canvas-inset, #0d0f12);
+  --sumi-chrome: var(--canvas, #16181c);
   --sumi-surface: var(--surface-raised, #22262c);
   --sumi-fg: var(--fg, #e8eaed);
   --sumi-muted: var(--fg-muted, #767e8a);

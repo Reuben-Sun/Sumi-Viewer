@@ -10,6 +10,7 @@ import { errText } from './err';
 import { files, type BookRef } from './platform';
 import { mobileLibrary, seriesPath, thumbUrl, useMobileLibrary, type MobileItem, type SortKey } from './library';
 import { smbProfiles } from './smbStore';
+import { applyTheme, watchSystemTheme } from './theme';
 
 configurePdf({ workerSrc: pdfWorkerUrl, assetsBase: new URL('./pdfjs/', document.baseURI).toString() });
 
@@ -57,9 +58,17 @@ export function App() {
   const [brightnessOpen, setBrightnessOpen] = useState(false);
   const [smbOpen, setSmbOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  /** 设置页里的系统返回键信号：设置页自己决定是回上一级还是关掉 */
+  const [settingsBack, setSettingsBack] = useState(0);
   const toast = useToast();
   const openedRef = useRef<Opened | null>(null);
   openedRef.current = opened;
+
+  // 主题：用户选的立刻生效；跟随系统时监听系统切换
+  useEffect(() => {
+    applyTheme(lib.theme);
+    return watchSystemTheme(() => undefined);
+  }, [lib.theme]);
 
   const closeReader = useCallback(async () => {
     const o = openedRef.current;
@@ -177,7 +186,7 @@ export function App() {
     if (!files.native) return;
     const h = CapApp.addListener('backButton', () => {
       if (openedRef.current) void closeReader();
-      else if (settingsOpen) setSettingsOpen(false);
+      else if (settingsOpen) setSettingsBack((n) => n + 1);
       else if (smbOpen) setSmbOpen(false);
       else if (sheet) setSheet(null);
       else if (searching) {
@@ -430,6 +439,7 @@ export function App() {
             setSettingsOpen(false);
             setSmbOpen(true);
           }}
+          backSignal={settingsBack}
         />
       )}
 
