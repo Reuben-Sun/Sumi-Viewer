@@ -82,8 +82,14 @@ function PageThumb({ svc, src }: { svc: ThumbService; src: PageSource }) {
     };
   }, [visible, svc, src]);
   return (
-    <div ref={ref} className="pthumb">
-      {url ? <img src={url} alt="" draggable={false} /> : err ? <div className="pthumb-err">损坏</div> : <div className="sumi-spinner small" />}
+    <div ref={ref} className={`pthumb ${url ? 'loaded' : ''}`}>
+      {url ? (
+        <img src={url} alt="" draggable={false} />
+      ) : err ? (
+        <div className="pthumb-err">损坏</div>
+      ) : (
+        <div className="sumi-spinner small" />
+      )}
     </div>
   );
 }
@@ -677,9 +683,15 @@ export function EditorView({ editor }: { editor: Editor }) {
         >
           {Ico.export} 导出
         </button>
-        <button className="btn primary" onClick={() => void save()} disabled={!!editor.path && !editor.dirty} title="保存 (Ctrl+S)">
-          {Ico.save} 保存
-        </button>
+        {editor.path && !editor.dirty ? (
+          <span className="saved-state" title="所有修改已保存">
+            {Ico.check} 已保存
+          </span>
+        ) : (
+          <button className="btn primary" onClick={() => void save()} title={editor.path ? '保存 (⌘S / Ctrl+S)' : '保存为 MCOMIC…'}>
+            {Ico.save} {editor.path ? '保存' : '保存为…'}
+          </button>
+        )}
       </div>
 
       <div className="ed-body">
@@ -765,8 +777,12 @@ export function EditorView({ editor }: { editor: Editor }) {
         <span>阅读方向：{editor.meta.readingDirection === 'rtl' ? '右→左' : editor.meta.readingDirection === 'ttb' ? '条漫' : '左→右'}</span>
         {editor.pendingBytes() > 0 && <span>未落盘 {fmtBytes(editor.pendingBytes())}</span>}
         {st && <span>文件 {fmtBytes(st.physicalSize)}</span>}
-        {st && st.garbageBytes > 0 && (
-          <span className={`link ${st.garbageRatio > 0.25 ? 'warn' : ''}`} onClick={() => void compact()}>
+        {st && worthCompacting(st) && (
+          <span
+            className={`link ${st.garbageRatio > 0.25 ? 'warn' : ''}`}
+            title={`文件中有 ${(st.garbageRatio * 100).toFixed(0)}% 是历史版本数据，点击整理`}
+            onClick={() => void compact()}
+          >
             可整理 {fmtBytes(st.garbageBytes)}
           </span>
         )}
@@ -781,6 +797,11 @@ export function EditorView({ editor }: { editor: Editor }) {
 }
 
 const clampIdx = (i: number, n: number) => Math.max(0, Math.min(n - 1, i));
+
+/** 状态栏提示门槛：≥ 1 MB 或 ≥ 10% 才值得提醒（几百字节的目录残留不打扰用户） */
+function worthCompacting(st: { garbageBytes: number; garbageRatio: number }) {
+  return st.garbageBytes >= 1024 * 1024 || (st.garbageRatio >= 0.1 && st.garbageBytes >= 64 * 1024);
+}
 
 function PageInfo({ editor, index }: { editor: Editor; index: number }) {
   const p = editor.pages[index];

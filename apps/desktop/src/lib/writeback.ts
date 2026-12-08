@@ -16,6 +16,12 @@ export interface WriteBackResult {
 const same = (a: string[], b: string[]) =>
   a.length === b.length && a.every((t) => b.some((x) => x.toLowerCase() === t.toLowerCase()));
 
+/** 资料库标签与文件里的标签不一致 → 有内容可写回（与 writeBackTags 的判定一致） */
+export function needsWriteBack(it: Pick<LibraryItem, 'tags' | 'fileTags' | 'missing'>): boolean {
+  if (it.missing) return false;
+  return !same(normalizeTags(it.tags), it.fileTags);
+}
+
 /**
  * 把资料库里的标签落到文件上：MCOMIC 写 meta.tags（快存，追加而非重写整个文件），
  * 其它格式写同目录的 `<文件>.sumi.json`，不碰原文件。

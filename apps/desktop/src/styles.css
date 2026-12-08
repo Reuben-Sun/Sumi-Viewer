@@ -1527,3 +1527,95 @@ table.kv {
   font-size: var(--fs-sm);
   line-height: var(--lh-relaxed);
 }
+
+/* ───────────── 未同步提示（标签写回） ───────────── */
+.sync-note {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-sm);
+  background: var(--warning-muted);
+  font-size: var(--fs-sm);
+  color: var(--fg-secondary);
+  animation: fade-in var(--dur-base) var(--ease);
+}
+.sync-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-full);
+  background: var(--warning);
+  flex: none;
+}
+.sync-text {
+  flex: 1;
+  min-width: 0;
+}
+.sync-note .link-btn {
+  color: var(--fg-secondary);
+  font-size: var(--fs-sm);
+  text-decoration: none;
+  font-weight: var(--fw-medium);
+}
+.sync-note .link-btn:hover {
+  color: var(--accent);
+}
+
+/* ───────────── 封面：发丝描边 + 内嵌进度 ───────────── */
+/* 描边画在图片之上（::after），浅色主题里白色封面/页面也有清晰轮廓 */
+.cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--fg) 10%, transparent);
+  pointer-events: none;
+}
+.cover-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: color-mix(in oklab, #000 28%, transparent);
+  z-index: 1;
+}
+.cover-progress div {
+  height: 100%;
+  background: var(--accent);
+}
+.cover-progress.done div {
+  background: var(--success);
+}
+
+/* 编辑器页缩略图：已加载时不再有灰色衬底，图片自身带描边与轻投影（宽跨页也像一页纸） */
+.pthumb.loaded {
+  background: transparent;
+}
+.pthumb.loaded img {
+  outline: 1px solid color-mix(in oklab, var(--fg) 10%, transparent);
+  outline-offset: -1px;
+  box-shadow: var(--shadow-sm);
+  border-radius: 2px;
+}
+.saved-state {
+  height: var(--h-ctl);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-4);
+  color: var(--fg-subtle);
+  font-size: var(--fs-md);
+  white-space: nowrap;
+  min-width: 78px;
+  justify-content: center;
+}
+.saved-state svg {
+  color: var(--success);
+  opacity: 0.9;
+}
+/* 标签输入：焦点框只画在外层容器上，内层 input 不再叠一圈 */
+.tag-editor input:focus-visible {
+  box-shadow: none;
+}

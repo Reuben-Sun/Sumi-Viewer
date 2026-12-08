@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { naturalCompare } from '@sumi/core';
 import { useApp } from '../context';
 import { library, thumbUrl, useLibrary, type LibraryItem, type SortKey } from '../lib/library';
+import { needsWriteBack } from '../lib/writeback';
 import { sumi } from '../lib/sumi';
 import { DEFAULT_ENCODE, QUALITY_PRESETS, presetOf, type EncodeOptions, type QualityPreset } from '../lib/encode';
 import { basename, fmtBytes, fmtDate } from '../lib/util';
@@ -23,7 +24,7 @@ type Filter =
 
 const sameFilter = (a: Filter, b: Filter) => a.k === b.k && (a as { v?: string }).v === (b as { v?: string }).v;
 
-export function Cover({ item, className }: { item: LibraryItem; className?: string }) {
+export function Cover({ item, className, progress }: { item: LibraryItem; className?: string; progress?: number }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
@@ -39,6 +40,11 @@ export function Cover({ item, className }: { item: LibraryItem; className?: stri
         {item.kind === 'mcomic' ? 'MC' : item.kind === 'image' ? 'IMG' : item.kind.toUpperCase()}
       </span>
       {item.missing && <span className="missing-badge">文件缺失</span>}
+      {progress !== undefined && progress > 0 && (
+        <div className={`cover-progress ${progress >= 1 ? 'done' : ''}`}>
+          <div style={{ width: `${Math.min(1, progress) * 100}%` }} />
+        </div>
+      )}
     </div>
   );
 }
@@ -134,6 +140,10 @@ export function LibraryView() {
       reading: data.items.filter((i) => matches(i, { k: 'reading' })).length,
       fav: data.items.filter((i) => i.favorite).length,
       missing: data.items.filter((i) => i.missing).length,
+      mcomic: data.items.filter((i) => i.kind === 'mcomic').length,
+      pdf: data.items.filter((i) => i.kind === 'pdf').length,
+      cbz: data.items.filter((i) => i.kind === 'cbz').length,
+      image: data.items.filter((i) => i.kind === 'image').length,
     }),
     [data.items],
   );
@@ -277,11 +287,20 @@ export function LibraryView() {
         <SideItem f={{ k: 'reading' }} label="阅读中" count={counts.reading} icon={Ico.book} />
         <SideItem f={{ k: 'fav' }} label="收藏" count={counts.fav} icon={Ico.star} />
         {counts.missing > 0 && <SideItem f={{ k: 'missing' }} label="文件缺失" count={counts.missing} icon={Ico.warn} />}
-        <div className="side-section">格式</div>
-        <SideItem f={{ k: 'kind', v: 'mcomic' }} label="MCOMIC" icon={Ico.file} />
-        <SideItem f={{ k: 'kind', v: 'pdf' }} label="PDF" icon={Ico.file} />
-        <SideItem f={{ k: 'kind', v: 'cbz' }} label="CBZ" icon={Ico.file} />
-        <SideItem f={{ k: 'kind', v: 'image' }} label="单张图片" icon={Ico.image} />
+        {counts.all > 0 && <div className="side-section">格式</div>}
+        {/* 只列出资料库里实际存在的格式；正在筛选的格式即使变空也保留，避免当前项凭空消失 */}
+        {(
+          [
+            ['mcomic', 'MCOMIC', Ico.file],
+            ['pdf', 'PDF', Ico.file],
+            ['cbz', 'CBZ', Ico.file],
+            ['image', '单张图片', Ico.image],
+          ] as const
+        )
+          .filter(([k]) => counts[k] > 0 || (filter.k === 'kind' && filter.v === k))
+          .map(([k, label, icon]) => (
+            <SideItem key={k} f={{ k: 'kind', v: k }} label={label} count={counts[k]} icon={icon} />
+          ))}
         {series.length > 0 && <div className="side-section">系列</div>}
         {series.map(([s, c]) => (
           <SideItem key={s} f={{ k: 'series', v: s }} label={s} count={c} icon={Ico.stack} />
@@ -339,7 +358,7 @@ export function LibraryView() {
               {scanning.label} {scanning.total ? `${scanning.done}/${scanning.total}` : '…'}
             </span>
           )}
-          <button className="btn" onClick={() => void library.scan()} disabled={!!scanning} title="重新扫描文件夹">
+          <button className="icon-btn" onClick={() => void library.scan()} disabled={!!scanning} title="重新扫描文件夹">
             {Ico.refresh}
           </button>
           <button className="btn ghost" onClick={openFiles}>
@@ -395,12 +414,7 @@ export function LibraryView() {
                   onContextMenu={(e) => contextMenu(e, it)}
                   title={it.path}
                 >
-                  <Cover item={it} />
-                  {pr > 0 && (
-                    <div className="card-progress">
-                      <div style={{ width: `${pr * 100}%` }} />
-                    </div>
-                  )}
+                  <Cover item={it} progress={pr} />
                   <div className="card-title">
                     {it.favorite && <span className="fav">★</span>}
                     {it.title}
@@ -421,10 +435,14 @@ export function LibraryView() {
         ) : selected.length > 1 ? (
           <MultiInspector items={selected} onRemove={() => void removeSel(selected.map((s) => s.id))} />
         ) : (
-          <div className="insp-empty">
-            <p>选择一本查看详情</p>
-            <p className="dim">共 {data.items.length} 本 · {fmtBytes(data.items.reduce((a, b) => a + b.size, 0))}</p>
-          </div>
+          data.items.length > 0 && (
+            <div className="insp-empty">
+              <p>选择一本查看详情</p>
+              <p className="dim">
+                共 {data.items.length} 本 · {fmtBytes(data.items.reduce((a, b) => a + b.size, 0))}
+              </p>
+            </div>
+          )
         )}
       </aside>
       {dragOver && <div className="drop-hint">松开以添加到资料库 / 新建漫画</div>}
@@ -517,20 +535,25 @@ function Inspector({ item }: { item: LibraryItem }) {
           </div>
         </>
       )}
-      <div className="insp-actions" style={{ marginTop: 8 }}>
-        <button
-          className="btn"
-          style={{ width: '100%' }}
-          title={
-            item.kind === 'mcomic'
-              ? '把资料库标签写进文件内的 meta.tags（快存，只追加不重写）'
-              : '把资料库标签写进同目录的 .sumi.json（不改动原文件，标签随文件走）'
-          }
-          onClick={() => void app.writeBackTags([item])}
-        >
-          写回文件
-        </button>
-      </div>
+      {needsWriteBack(item) && (
+        <div className="sync-note">
+          <span className="sync-dot" />
+          <span className="sync-text">
+            {item.kind === 'mcomic' ? '标签尚未写入文件' : '标签尚未写入随行文件'}
+          </span>
+          <button
+            className="link-btn"
+            title={
+              item.kind === 'mcomic'
+                ? '把资料库标签写进文件内的 meta.tags（快存，只追加不重写）'
+                : '把资料库标签写进同目录的 .sumi.json（不改动原文件，标签随文件走）'
+            }
+            onClick={() => void app.writeBackTags([item])}
+          >
+            写回文件
+          </button>
+        </div>
+      )}
       <div className="insp-label">备注</div>
       <textarea
         className="note"
@@ -632,9 +655,15 @@ function MultiInspector({ items, onRemove }: { items: LibraryItem[]; onRemove: (
         </button>
       </div>
       <div className="insp-actions" style={{ marginTop: 16 }}>
-        <button className="btn" onClick={() => void app.writeBackTags(items)}>
-          写回标签
-        </button>
+        {items.some(needsWriteBack) && (
+          <button
+            className="btn"
+            title="只写回标签与文件不一致的那几本"
+            onClick={() => void app.writeBackTags(items.filter(needsWriteBack))}
+          >
+            写回标签（{items.filter(needsWriteBack).length}）
+          </button>
+        )}
         <button className="btn" onClick={() => items.forEach((it) => library.patchItem(it.id, { favorite: true }))}>
           {Ico.star} 收藏
         </button>

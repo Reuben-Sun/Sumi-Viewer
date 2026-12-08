@@ -347,7 +347,18 @@
 .sumi-slider::-webkit-slider-runnable-track {
   height: 3px;
   border-radius: 99px;
-  background: color-mix(in oklab, var(--sumi-fg) 16%, transparent);
+  background: linear-gradient(
+    to right,
+    var(--sumi-accent) 0 var(--sumi-fill, 0%),
+    color-mix(in oklab, var(--sumi-fg) 16%, transparent) var(--sumi-fill, 0%) 100%
+  );
+}
+.sumi-slider[dir='rtl']::-webkit-slider-runnable-track {
+  background: linear-gradient(
+    to left,
+    var(--sumi-accent) 0 var(--sumi-fill, 0%),
+    color-mix(in oklab, var(--sumi-fg) 16%, transparent) var(--sumi-fill, 0%) 100%
+  );
 }
 .sumi-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -396,4 +407,23 @@
 }
 [data-theme='light'] .sumi-page {
   box-shadow: 0 1px 3px rgba(31, 35, 40, 0.14), 0 6px 20px rgba(31, 35, 40, 0.06);
+}
+
+/* 双页书脊：接缝两侧各约 3% 页宽的柔和阴影 */
+.sumi-spine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 56px;
+  margin-left: -28px;
+  pointer-events: none;
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0.05) 38%,
+    rgba(0, 0, 0, 0.16) 50%,
+    rgba(0, 0, 0, 0.05) 62%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  mix-blend-mode: multiply;
 }

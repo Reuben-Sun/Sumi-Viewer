@@ -425,6 +425,14 @@ function PagedView({ source, cache, spread, spreadKey, rtl, fit, navigate, toggl
             const target = Math.round(w * dpr * (view.z > 1.5 ? Math.min(view.z, 3) : 1));
             return <PageImage key={i} cache={cache} index={i} target={target} style={{ width: w, height: ch }} />;
           })}
+          {ordered.length === 2 && (
+            // 书脊：两页接缝处一道很淡的明暗过渡，双页不再是两张图硬拼
+            <div
+              className="sumi-spine"
+              style={{ left: (orderedSizes[0].width / orderedSizes[0].height) * ch }}
+              aria-hidden
+            />
+          )}
         </div>
       )}
     </div>
@@ -924,6 +932,8 @@ export function Reader(props: ReaderProps) {
           max={Math.max(0, n - 1)}
           value={page}
           dir={rtl ? 'rtl' : 'ltr'}
+          // 已读段填充：RTL 书从右往左填
+          style={{ '--sumi-fill': `${n > 1 ? (page / (n - 1)) * 100 : 100}%` } as React.CSSProperties}
           onChange={(e) => jumpTo(Number(e.target.value))}
         />
       </div>
