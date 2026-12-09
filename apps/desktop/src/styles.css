@@ -405,6 +405,57 @@ input[type='checkbox'] {
   justify-content: space-between;
   height: 18px;
 }
+.side-section.foldable {
+  margin-left: var(--sp-1);
+}
+.side-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 18px;
+  padding: 0 var(--sp-2) 0 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  border-radius: var(--r-xs);
+}
+.side-fold:hover {
+  color: var(--fg-secondary);
+}
+.side-chevron {
+  display: inline-flex;
+  transition: transform var(--dur-fast) var(--ease);
+  transform: rotate(-90deg);
+}
+.side-chevron svg {
+  width: 11px;
+  height: 11px;
+}
+.side-section.shut .side-chevron {
+  transform: rotate(180deg);
+}
+.side-fold-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+  margin-left: var(--sp-1);
+}
+.side-more {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--sp-3) 0 calc(var(--sp-3) + 24px);
+  font-size: var(--fs-sm);
+  color: var(--fg-subtle);
+  cursor: pointer;
+  border-radius: var(--r-sm);
+}
+.side-more:hover {
+  color: var(--fg);
+  background: var(--surface-hover);
+}
 .side-item {
   display: flex;
   align-items: center;

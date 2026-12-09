@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { naturalCompare } from '@sumi/core';
 import { useApp } from '../context';
 import { library, thumbUrl, useLibrary, type LibraryItem, type SortKey } from '../lib/library';
@@ -11,19 +11,17 @@ import { Ico } from '../ui/icons';
 import { Menu, useMenu } from '../ui/Menu';
 import { ShellExtPanel } from './ShellExtPanel';
 import { useTheme, theme, type ThemeMode } from '../lib/theme';
-
-type Filter =
-  | { k: 'all' }
-  | { k: 'recent' }
-  | { k: 'reading' }
-  | { k: 'fav' }
-  | { k: 'missing' }
-  | { k: 'series'; v: string }
-  | { k: 'tag'; v: string }
-  | { k: 'folder'; v: string }
-  | { k: 'kind'; v: LibraryItem['kind'] };
-
-const sameFilter = (a: Filter, b: Filter) => a.k === b.k && (a as { v?: string }).v === (b as { v?: string }).v;
+import {
+  loadCollapsed,
+  sameFilter,
+  saveCollapsed,
+  sectionRows,
+  toggleSection,
+  validFilter,
+  viewState,
+  type Filter,
+  type SectionKey,
+} from '../lib/viewState';
 
 export function Cover({ item, className, progress }: { item: LibraryItem; className?: string; progress?: number }) {
   const [url, setUrl] = useState<string | null>(null);
@@ -93,9 +91,40 @@ function sortItems(items: LibraryItem[], key: SortKey, filter: Filter) {
 export function LibraryView() {
   const app = useApp();
   const data = useLibrary();
-  const [filter, setFilter] = useState<Filter>({ k: 'all' });
-  const [query, setQuery] = useState('');
-  const [sel, setSel] = useState<Set<string>>(new Set());
+  // 打开阅读器/编辑器会卸载本组件；从 viewState 恢复，返回时仍停在原来的文件夹/标签
+  const [filter, setFilter] = useState<Filter>(() => {
+    const tagSet = new Set<string>();
+    const seriesSet = new Set<string>();
+    for (const it of data.items) {
+      for (const t of it.tags) tagSet.add(t);
+      for (const t of it.fileTags) tagSet.add(t);
+      if (it.series) seriesSet.add(it.series);
+    }
+    return validFilter(viewState.get().filter, { folders: data.folders, tags: [...tagSet], series: [...seriesSet] });
+  });
+  const [query, setQuery] = useState(() => viewState.get().query);
+  const [sel, setSel] = useState<Set<string>>(() => new Set(viewState.get().sel));
+  const [collapsed, setCollapsed] = useState<SectionKey[]>(loadCollapsed);
+  const [showAll, setShowAll] = useState<SectionKey[]>([]);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const restoredScroll = useRef(false);
+
+  useEffect(() => viewState.set({ filter, query, sel: [...sel] }), [filter, query, sel]);
+  // 正在看的文件夹被移除时退回"全部"，别停在一个侧栏里找不到的空页面
+  useEffect(() => {
+    if (filter.k === 'folder' && !data.folders.includes(filter.v)) setFilter({ k: 'all' });
+  }, [data.folders, filter]);
+  const pickFilter = (f: Filter) => {
+    setFilter(f);
+    viewState.set({ scrollTop: 0 });
+    if (gridRef.current) gridRef.current.scrollTop = 0;
+  };
+  const flipSection = (k: SectionKey) =>
+    setCollapsed((c) => {
+      const n = toggleSection(c, k);
+      saveCollapsed(n);
+      return n;
+    });
   const [anchor, setAnchor] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -148,6 +177,12 @@ export function LibraryView() {
     }),
     [data.items],
   );
+
+  useLayoutEffect(() => {
+    if (restoredScroll.current || !gridRef.current) return;
+    restoredScroll.current = true;
+    gridRef.current.scrollTop = viewState.get().scrollTop;
+  });
 
   const selected = items.filter((i) => sel.has(i.id));
   const one = selected.length === 1 ? selected[0] : null;
@@ -276,12 +311,70 @@ export function LibraryView() {
   });
 
   const SideItem = ({ f, label, count, icon }: { f: Filter; label: string; count?: number; icon?: React.ReactNode }) => (
-    <div className={`side-item ${sameFilter(f, filter) ? 'active' : ''}`} onClick={() => setFilter(f)} title={label}>
+    <div className={`side-item ${sameFilter(f, filter) ? 'active' : ''}`} onClick={() => pickFilter(f)} title={label}>
       {icon}
       <span className="side-label">{label}</span>
       {count !== undefined && <span className="side-count">{count}</span>}
     </div>
   );
+
+  const SectionHead = ({ k, label, count, children }: { k: SectionKey; label: string; count: number; children?: React.ReactNode }) => {
+    const shut = collapsed.includes(k);
+    return (
+      <div className={`side-section foldable ${shut ? 'shut' : ''}`}>
+        <button className="side-fold" onClick={() => flipSection(k)} aria-expanded={!shut} title={shut ? '展开' : '收起'}>
+          <span className="side-chevron">{Ico.back}</span>
+          {label}
+          {shut && <span className="side-fold-count">{count}</span>}
+        </button>
+        {children}
+      </div>
+    );
+  };
+  const MoreRow = ({ k, hidden }: { k: SectionKey; hidden: number }) =>
+    showAll.includes(k) ? (
+      <div className="side-more" onClick={() => setShowAll((a) => a.filter((x) => x !== k))}>
+        收起
+      </div>
+    ) : hidden > 0 && !collapsed.includes(k) ? (
+      <div className="side-more" onClick={() => setShowAll((a) => [...a, k])}>
+        更多 {hidden}
+      </div>
+    ) : null;
+
+  const activeV = (k: Filter['k']) => (filter.k === k ? (filter as { v: string }).v : undefined);
+  const kindRows = (
+    [
+      ['mcomic', 'MCOMIC', Ico.file],
+      ['pdf', 'PDF', Ico.file],
+      ['cbz', 'CBZ', Ico.file],
+      ['image', '单张图片', Ico.image],
+    ] as const
+  ).filter(([k]) => counts[k] > 0 || (filter.k === 'kind' && filter.v === k));
+  const kindView = sectionRows([...kindRows], (r) => r[0], {
+    collapsed: collapsed.includes('kind'),
+    showAll: true,
+    limit: 99,
+    active: activeV('kind'),
+  });
+  const folderView = sectionRows(data.folders, (f) => f, {
+    collapsed: collapsed.includes('folders'),
+    showAll: true,
+    limit: 99,
+    active: activeV('folder'),
+  });
+  const seriesView = sectionRows(series, (r) => r[0], {
+    collapsed: collapsed.includes('series'),
+    showAll: showAll.includes('series'),
+    limit: 10,
+    active: activeV('series'),
+  });
+  const tagView = sectionRows(tags, (r) => r[0], {
+    collapsed: collapsed.includes('tags'),
+    showAll: showAll.includes('tags'),
+    limit: 15,
+    active: activeV('tag'),
+  });
 
   return (
     <div
@@ -305,35 +398,12 @@ export function LibraryView() {
         <SideItem f={{ k: 'reading' }} label="阅读中" count={counts.reading} icon={Ico.book} />
         <SideItem f={{ k: 'fav' }} label="收藏" count={counts.fav} icon={Ico.star} />
         {counts.missing > 0 && <SideItem f={{ k: 'missing' }} label="文件缺失" count={counts.missing} icon={Ico.warn} />}
-        {counts.all > 0 && <div className="side-section">格式</div>}
-        {/* 只列出资料库里实际存在的格式；正在筛选的格式即使变空也保留，避免当前项凭空消失 */}
-        {(
-          [
-            ['mcomic', 'MCOMIC', Ico.file],
-            ['pdf', 'PDF', Ico.file],
-            ['cbz', 'CBZ', Ico.file],
-            ['image', '单张图片', Ico.image],
-          ] as const
-        )
-          .filter(([k]) => counts[k] > 0 || (filter.k === 'kind' && filter.v === k))
-          .map(([k, label, icon]) => (
-            <SideItem key={k} f={{ k: 'kind', v: k }} label={label} count={counts[k]} icon={icon} />
-          ))}
-        {series.length > 0 && <div className="side-section">系列</div>}
-        {series.map(([s, c]) => (
-          <SideItem key={s} f={{ k: 'series', v: s }} label={s} count={c} icon={Ico.stack} />
-        ))}
-        {tags.length > 0 && <div className="side-section">标签</div>}
-        {tags.slice(0, 40).map(([t, c]) => (
-          <SideItem key={t} f={{ k: 'tag', v: t }} label={t} count={c} icon={<span className="tag-dot" style={{ background: data.tagColors[t] ?? '#7a7d87' }} />} />
-        ))}
-        <div className="side-section">
-          文件夹
+        <SectionHead k="folders" label="文件夹" count={data.folders.length}>
           <button className="icon-btn small" title="添加监视文件夹" onClick={addFolder}>
             {Ico.plus}
           </button>
-        </div>
-        {data.folders.map((f) => (
+        </SectionHead>
+        {folderView.shown.map((f) => (
           <div key={f} className="side-folder">
             <SideItem f={{ k: 'folder', v: f }} label={basename(f)} icon={Ico.folder} />
             <button className="icon-btn small" title="在此文件夹导入（zip 转出的 .mcomic 放这里）" onClick={() => void importIntoFolder(f)}>
@@ -344,11 +414,26 @@ export function LibraryView() {
             </button>
           </div>
         ))}
-        {!data.folders.length && (
+        {!data.folders.length && !collapsed.includes('folders') && (
           <div className="side-hint" onClick={addFolder}>
             添加文件夹后自动扫描其中的 .mcomic / .pdf / .cbz
           </div>
         )}
+        {/* 只列出资料库里实际存在的格式；正在筛选的格式即使变空也保留，避免当前项凭空消失 */}
+        {kindRows.length > 0 && <SectionHead k="kind" label="格式" count={kindRows.length} />}
+        {kindView.shown.map(([k, label, icon]) => (
+          <SideItem key={k} f={{ k: 'kind', v: k }} label={label} count={counts[k]} icon={icon} />
+        ))}
+        {series.length > 0 && <SectionHead k="series" label="系列" count={series.length} />}
+        {seriesView.shown.map(([sv, c]) => (
+          <SideItem key={sv} f={{ k: 'series', v: sv }} label={sv} count={c} icon={Ico.stack} />
+        ))}
+        {series.length > 0 && <MoreRow k="series" hidden={seriesView.hidden} />}
+        {tags.length > 0 && <SectionHead k="tags" label="标签" count={tags.length} />}
+        {tagView.shown.map(([t, c]) => (
+          <SideItem key={t} f={{ k: 'tag', v: t }} label={t} count={c} icon={<span className="tag-dot" style={{ background: data.tagColors[t] ?? '#7a7d87' }} />} />
+        ))}
+        {tags.length > 0 && <MoreRow k="tags" hidden={tagView.hidden} />}
       </aside>
 
       <main className="lib-main">
@@ -425,7 +510,9 @@ export function LibraryView() {
           </div>
         ) : (
           <div
+            ref={gridRef}
             className="grid"
+            onScroll={(e) => viewState.set({ scrollTop: e.currentTarget.scrollTop })}
             style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${data.thumbSize}px, 1fr))` }}
             onClick={(e) => e.target === e.currentTarget && setSel(new Set())}
           >
