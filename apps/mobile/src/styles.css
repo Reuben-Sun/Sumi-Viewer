@@ -298,6 +298,47 @@ textarea {
   border: 1px solid var(--hairline);
   box-shadow: var(--shadow-md);
 }
+/* 手机：单个「+」展开成带文字的竖排菜单 */
+.m-fab-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  background: var(--overlay);
+  animation: fade 140ms var(--ease);
+}
+.m-fabs.dial {
+  align-items: flex-end;
+}
+.m-fabs.dial .m-fab.ghost {
+  width: auto;
+  height: 46px;
+  padding: 0 14px 0 16px;
+  gap: 10px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--r-full);
+  font-size: var(--fs-md);
+  color: var(--fg);
+  animation: m-dial-in 0.14s var(--ease) both;
+}
+.m-fabs.dial .m-fab.ghost svg {
+  color: var(--fg-secondary);
+}
+.m-fab-label {
+  white-space: nowrap;
+}
+.m-fab svg {
+  transition: transform 0.16s var(--ease);
+}
+.m-fab.turned svg {
+  transform: rotate(45deg);
+}
+@keyframes m-dial-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
 .m-empty-actions {
   display: flex;
   gap: var(--sp-3);
@@ -468,6 +509,8 @@ textarea {
   background: var(--surface-raised);
   border: 1px solid var(--hairline);
   box-shadow: var(--shadow-lg, 0 18px 48px rgba(0, 0, 0, 0.5));
+  /* 底部手势条让位 */
+  margin-bottom: calc(var(--sab) + 12px);
 }
 .m-smb-head {
   display: flex;

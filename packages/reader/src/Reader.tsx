@@ -712,6 +712,8 @@ export function Reader(props: ReaderProps) {
   const rtl = (settings.direction ?? (source.direction === 'rtl' ? 'rtl' : 'ltr')) === 'rtl';
   const landscape = RW > RH * 1.1 && RW >= 700;
   const compact = RW > 0 && RW < 560;
+  // 手机竖屏：顶栏只放图标，把位置让给标题
+  const tiny = RW > 0 && RW < 430;
   const mode: Exclude<ReaderMode, 'auto'> =
     settings.mode === 'auto' ? (source.direction === 'ttb' ? 'scroll' : landscape ? 'double' : 'single') : settings.mode;
 
@@ -900,7 +902,7 @@ export function Reader(props: ReaderProps) {
   ];
 
   return (
-    <div ref={rootRef} className={`sumi-reader ${ui ? 'ui-on' : 'ui-off'}`}>
+    <div ref={rootRef} className={`sumi-reader ${ui ? 'ui-on' : 'ui-off'} ${tiny ? 'tiny' : ''}`}>
       {n === 0 ? (
         <div className="sumi-empty">这本书没有页面</div>
       ) : mode === 'scroll' ? (
@@ -949,7 +951,7 @@ export function Reader(props: ReaderProps) {
               onClick={() => setSettings({ mode: modes[(modes.findIndex((m) => m.k === settings.mode) + 1) % modes.length].k })}
             >
               {Icon[modes.find((m) => m.k === settings.mode)!.icon]}
-              <span>{modes.find((m) => m.k === settings.mode)!.label}</span>
+              {!tiny && <span>{modes.find((m) => m.k === settings.mode)!.label}</span>}
             </button>
           ) : (
             <div className="sumi-seg">

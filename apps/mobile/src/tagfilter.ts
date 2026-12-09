@@ -78,3 +78,12 @@ export function fitCount(widths: readonly number[], available: number, gap = 8):
   }
   return n;
 }
+
+/**
+ * 标签条里留给"可变标签"的宽度：总宽扣掉左右内边距、固定按钮（「全部」「+N ▾」）
+ * 以及它们与标签之间的间距。slack 给「+N」位数变化留余量（+10 → +9 宽度会变）。
+ */
+export function tagbarBudget(o: { client: number; padL: number; padR: number; fixed: readonly number[]; gap: number; slack?: number }): number {
+  const fixed = o.fixed.reduce((a, b) => a + b, 0) + o.gap * o.fixed.length;
+  return Math.max(0, o.client - o.padL - o.padR - fixed - (o.slack ?? 6));
+}

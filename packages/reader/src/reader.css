@@ -397,6 +397,27 @@
   }
 }
 
+/* 手机竖屏（宽 < 430）：顶栏更高、按钮按手指尺寸，模式按钮只留图标 */
+.sumi-reader.tiny {
+  --sumi-topbar-h: 46px;
+}
+.sumi-reader.tiny .sumi-topbar {
+  padding: 0 4px;
+  padding-top: var(--sumi-safe-top);
+}
+.sumi-reader.tiny .sumi-btn {
+  height: 38px;
+  min-width: 38px;
+  padding: 0 6px;
+}
+.sumi-reader.tiny .sumi-dir {
+  padding: 0 6px;
+  font-size: 11px;
+}
+.sumi-reader.tiny .sumi-title {
+  font-size: 13px;
+}
+
 /* 浅色界面下：顶栏/底条跟随浅色，画面底保持中性近白，避免漫画页发灰 */
 [data-theme='light'] .sumi-reader {
   --sumi-canvas: #eceef1;

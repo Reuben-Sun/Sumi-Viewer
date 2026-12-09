@@ -10,7 +10,7 @@ import { errText } from './err';
 import { files, type BookRef } from './platform';
 import { mobileLibrary, seriesPath, thumbUrl, useMobileLibrary, type MobileItem, type SortKey } from './library';
 import { smbProfiles } from './smbStore';
-import { collectTags, fitCount, hasTag, splitTrash } from './tagfilter';
+import { collectTags, fitCount, hasTag, splitTrash, tagbarBudget } from './tagfilter';
 import { TrashView } from './TrashView';
 import { LockScreen } from './LockScreen';
 import { lockStore, useLock } from './lockStore';
@@ -52,6 +52,19 @@ interface Opened {
   initialPage: number;
 }
 
+/** 订阅媒体查询（屏幕旋转、分屏时宽度会变） */
+function useMedia(q: string): boolean {
+  const [m, setM] = useState(() => typeof matchMedia === 'function' && matchMedia(q).matches);
+  useEffect(() => {
+    const mq = matchMedia(q);
+    const on = () => setM(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, [q]);
+  return m;
+}
+
 export function App() {
   const lib = useMobileLibrary();
   const lock = useLock();
@@ -69,6 +82,9 @@ export function App() {
   /** 标签筛选：null = 不筛 */
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [tagPicker, setTagPicker] = useState(false);
+  // 手机竖屏：悬浮按钮收成一个「+」，点开再展开三项（平板宽度直接平铺）
+  const narrow = useMedia('(max-width: 599px)');
+  const [fabOpen, setFabOpen] = useState(false);
   /** 展开面板贴着标签条下沿，从上方往下展开 */
   const [tagPanelTop, setTagPanelTop] = useState(0);
   const tagbarRef = useRef<HTMLDivElement>(null);
@@ -216,7 +232,8 @@ export function App() {
   useEffect(() => {
     if (!files.native) return;
     const h = CapApp.addListener('backButton', () => {
-      if (tagPicker) setTagPicker(false);
+      if (fabOpen) setFabOpen(false);
+      else if (tagPicker) setTagPicker(false);
       else if (pop) setPop(null);
       else if (openedRef.current) void closeReader();
       else if (trashOpen) setTrashOpen(false);
@@ -231,7 +248,7 @@ export function App() {
     return () => {
       void h.then((x) => x.remove());
     };
-  }, [closeReader, sheet, searching, smbOpen, settingsOpen, trashOpen, pop, tagPicker]);
+  }, [closeReader, sheet, searching, smbOpen, settingsOpen, trashOpen, pop, tagPicker, fabOpen]);
 
   // 离开应用 → 上锁；回来必须重新画手势（严格：不留宽限期）
   useEffect(() => {
@@ -286,8 +303,18 @@ export function App() {
         if (tries++ < 6) raf = requestAnimationFrame(measure);
         return;
       }
+      const cs = getComputedStyle(bar);
+      const gap = parseFloat(cs.columnGap) || 4;
       const more = bar.querySelector<HTMLElement>('.m-tagmore')?.offsetWidth ?? 56;
-      setTagShown(Math.max(1, Math.min(allTags.length, fitCount(widths, bar.clientWidth - more - 8, 8))));
+      const all = (bar.firstElementChild as HTMLElement | null)?.offsetWidth ?? 44;
+      const budget = tagbarBudget({
+        client: bar.clientWidth,
+        padL: parseFloat(cs.paddingLeft) || 0,
+        padR: parseFloat(cs.paddingRight) || 0,
+        fixed: [all, more],
+        gap,
+      });
+      setTagShown(Math.max(1, Math.min(allTags.length, fitCount(widths, budget, gap))));
     };
 
     measure();
@@ -557,30 +584,73 @@ export function App() {
         )}
       </main>
 
-      <div className="m-fabs">
-        <button
-          className="m-fab ghost"
-          aria-label="从 SMB 导入"
-          title="从 SMB 导入"
-          onClick={() => setSmbOpen(true)}
-        >
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="3" y="4" width="18" height="6" rx="1.5" />
-            <rect x="3" y="14" width="18" height="6" rx="1.5" />
-            <path d="M6.5 7h.01M6.5 17h.01" />
-          </svg>
-        </button>
-        <button className="m-fab ghost" aria-label="导入文件夹" title="导入文件夹" onClick={() => void pick(true)}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M3 7.5A1.5 1.5 0 014.5 6h4l2 2.5h7A1.5 1.5 0 0119 10v7.5A1.5 1.5 0 0117.5 19h-13A1.5 1.5 0 013 17.5z" />
-          </svg>
-        </button>
-        <button className="m-fab" aria-label="导入" onClick={() => void pick()}>
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-        </button>
-      </div>
+      {!(searching || pop || tagPicker || sheet || smbOpen || settingsOpen || trashOpen) && (
+        <>
+          {narrow && fabOpen && <div className="m-fab-scrim" onClick={() => setFabOpen(false)} />}
+          <div className={`m-fabs ${narrow ? 'dial' : ''} ${narrow && fabOpen ? 'open' : ''}`}>
+            {(!narrow || fabOpen) && (
+              <>
+                <button
+                  className="m-fab ghost"
+                  aria-label="从 SMB 导入"
+                  title="从 SMB 导入"
+                  onClick={() => {
+                    setFabOpen(false);
+                    setSmbOpen(true);
+                  }}
+                >
+                  {narrow && <span className="m-fab-label">从 SMB 导入</span>}
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="4" width="18" height="6" rx="1.5" />
+                    <rect x="3" y="14" width="18" height="6" rx="1.5" />
+                    <path d="M6.5 7h.01M6.5 17h.01" />
+                  </svg>
+                </button>
+                <button
+                  className="m-fab ghost"
+                  aria-label="导入文件夹"
+                  title="导入文件夹"
+                  onClick={() => {
+                    setFabOpen(false);
+                    void pick(true);
+                  }}
+                >
+                  {narrow && <span className="m-fab-label">导入文件夹</span>}
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 7.5A1.5 1.5 0 014.5 6h4l2 2.5h7A1.5 1.5 0 0119 10v7.5A1.5 1.5 0 0117.5 19h-13A1.5 1.5 0 013 17.5z" />
+                  </svg>
+                </button>
+                {narrow && (
+                  <button
+                    className="m-fab ghost"
+                    aria-label="导入文件"
+                    onClick={() => {
+                      setFabOpen(false);
+                      void pick();
+                    }}
+                  >
+                    <span className="m-fab-label">导入文件</span>
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z" />
+                      <path d="M14 3v5h5M12 12v6M9 15h6" />
+                    </svg>
+                  </button>
+                )}
+              </>
+            )}
+            <button
+              className={`m-fab ${narrow && fabOpen ? 'turned' : ''}`}
+              aria-label={narrow && fabOpen ? '收起' : '导入'}
+              aria-expanded={narrow ? fabOpen : undefined}
+              onClick={() => (narrow ? setFabOpen((o) => !o) : void pick())}
+            >
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </button>
+          </div>
+        </>
+      )}
 
       {settingsOpen && (
         <SettingsView

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectTags, fitCount, hasTag, sortTrashed, splitTrash, toggleTagFilter } from '../src/tagfilter';
+import { collectTags, fitCount, hasTag, sortTrashed, splitTrash, tagbarBudget, toggleTagFilter } from '../src/tagfilter';
 
 const book = (tags?: string[], deletedAt?: number) => ({ tags, deletedAt });
 
@@ -99,5 +99,27 @@ describe('单行标签条能放几个', () => {
   it('宽度恰好等于可用宽度时算放得下', () => {
     expect(fitCount([100], 100)).toBe(1);
     expect(fitCount([100, 50], 158, 8)).toBe(2);
+  });
+});
+
+describe('tagbarBudget', () => {
+  it('扣掉内边距、固定按钮和间距（手机 369 宽实测数据）', () => {
+    // 369 宽，左右各 16 内边距，「全部」42，「+10 ▾」54，间距 4
+    const b = tagbarBudget({ client: 369, padL: 16, padR: 16, fixed: [42, 54], gap: 4, slack: 0 });
+    expect(b).toBe(369 - 32 - 96 - 8);
+    // 每个标签 52 宽：只能放 4 个（原算法放了 6 个，导致「+N」被裁掉）
+    expect(fitCount(Array(15).fill(52), b, 4)).toBe(4);
+  });
+  it('放得下的标签加固定按钮不会超过总宽', () => {
+    for (const client of [320, 369, 412, 711]) {
+      const fixed = [42, 54];
+      const b = tagbarBudget({ client, padL: 16, padR: 16, fixed, gap: 4 });
+      const n = fitCount(Array(30).fill(52), b, 4);
+      const used = 32 + 42 + 54 + n * 52 + (n + 1) * 4;
+      expect(used).toBeLessThanOrEqual(client);
+    }
+  });
+  it('宽度不足时为 0', () => {
+    expect(tagbarBudget({ client: 100, padL: 16, padR: 16, fixed: [42, 54], gap: 4 })).toBe(0);
   });
 });
