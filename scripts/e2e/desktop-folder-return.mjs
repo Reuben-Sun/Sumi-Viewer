@@ -102,6 +102,35 @@ try {
   await win.locator('.card', { hasText: '甲二' }).click({ button: 'right' });
   await win.locator('.menu-item, [role="menuitem"]', { hasText: '编辑' }).first().click();
   await win.locator('.icon-btn[title="返回资料库"]').waitFor({ timeout: 20_000 });
+
+  // ── 编辑页标题：折行文本框、可下拉调高、回车提交不插入换行 ──
+  const titleBox = win.locator('.form label', { hasText: /^标题/ }).locator('textarea').first();
+  await titleBox.waitFor({ timeout: 8000 });
+  const longTitle = '[サークル名 (作者名)] とても長いタイトルのテスト Very Long Title For Wrapping Check (C104) [中国翻訳]';
+  await titleBox.fill(longTitle);
+  const m = await withTimeout(
+    titleBox.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      const lh = parseFloat(cs.lineHeight) || 20;
+      return { resize: cs.resize, h: el.clientHeight, sh: el.scrollHeight, sw: el.scrollWidth, cw: el.clientWidth, lh };
+    }),
+    5000,
+    '量标题框',
+  );
+  console.log(`  标题框：${JSON.stringify(m)}`);
+  check(m.resize === 'vertical', '标题框可下拉调整高度（resize: vertical）');
+  check(m.sw <= m.cw + 1, '长标题折行，不横向溢出');
+  check(m.h >= m.lh * 2 && m.sh <= m.h + 2, '高度足以完整显示多行标题');
+  await titleBox.press('Enter');
+  const committed = await withTimeout(titleBox.inputValue(), 5000, '读标题');
+  check(committed === longTitle, '回车只提交，不插入换行');
+  check(!(await titleBox.evaluate((el) => el === document.activeElement)), '回车后失焦（已提交）');
+  await withTimeout(win.screenshot({ path: '/tmp/sumi-shots/editor-title.png', timeout: 8000 }), 10_000, '截图').catch(() => {});
+
+  // 标题已修改，返回时会询问是否保存；用主进程替换对话框选"不保存"
+  await app.evaluate(({ dialog }) => {
+    dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false });
+  });
   await win.locator('.icon-btn[title="返回资料库"]').click();
   await win.waitForSelector('.library', { timeout: 10_000 });
   check((await activeLabel()) === '甲文件夹', '编辑后返回仍在甲文件夹');

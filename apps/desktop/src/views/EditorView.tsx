@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type DragEvent } from 'react';
 import { IMAGE_EXT, type Editor, type EditorPage, type Metadata, type PageSource, type ReadingDirection } from '@sumi/core';
 import { useApp } from '../context';
 import { library, useLibrary } from '../lib/library';
 import { makeCover, makeThumb, encodePage } from '../lib/encode';
 import { exportCbz, exportImages, importPaths } from '../lib/importer';
 import { sumi } from '../lib/sumi';
-import { blobUrl, dirname, fmtBytes, joinPath, stem } from '../lib/util';
+import { blobUrl, dirname, fmtBytes, joinPath, stem, toSingleLine } from '../lib/util';
 import { Ico } from '../ui/icons';
 import { Menu, useMenu } from '../ui/Menu';
 import { EncodeSettings } from './LibraryView';
@@ -100,22 +100,49 @@ function Field({
   value,
   onCommit,
   multiline,
+  wrap,
   placeholder,
 }: {
   label: string;
   value: string;
   onCommit: (v: string) => void;
   multiline?: boolean;
+  /** 单行内容但自动折行显示（长标题），可下拉调整高度；回车提交而不是换行 */
+  wrap?: boolean;
   placeholder?: string;
 }) {
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
   const commit = () => v !== value && onCommit(v);
+  const ta = useRef<HTMLTextAreaElement>(null);
+  // 折行输入框：内容变长时自动长高到能完整显示，但不会比用户手动拖出来的高度更矮
+  useLayoutEffect(() => {
+    const el = ta.current;
+    if (!wrap || !el) return;
+    const need = el.scrollHeight + (el.offsetHeight - el.clientHeight);
+    if (need > el.offsetHeight) el.style.height = `${need}px`;
+  }, [v, wrap]);
   return (
     <label>
       {label}
       {multiline ? (
         <textarea className="input" rows={4} value={v} placeholder={placeholder} onChange={(e) => setV(e.target.value)} onBlur={commit} />
+      ) : wrap ? (
+        <textarea
+          ref={ta}
+          className="input wrap-field"
+          rows={2}
+          value={v}
+          placeholder={placeholder}
+          onChange={(e) => setV(toSingleLine(e.target.value))}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              (e.target as HTMLTextAreaElement).blur();
+            }
+          }}
+        />
       ) : (
         <input
           className="input"
@@ -141,8 +168,8 @@ function MetaPanel({ editor }: { editor: Editor }) {
   const set = (p: Partial<Metadata>) => editor.setMeta(p);
   return (
     <div className="form">
-      <Field label="标题" value={m.title ?? ''} onCommit={(title) => set({ title })} />
-      <Field label="排序标题" value={m.titleSort ?? ''} placeholder="可选：罗马字 / 假名" onCommit={(titleSort) => set({ titleSort: titleSort || undefined })} />
+      <Field label="标题" wrap value={m.title ?? ''} onCommit={(title) => set({ title })} />
+      <Field label="排序标题" wrap value={m.titleSort ?? ''} placeholder="可选：罗马字 / 假名" onCommit={(titleSort) => set({ titleSort: titleSort || undefined })} />
       <Field label="作者（逗号分隔）" value={(m.author ?? []).join(', ')} onCommit={(v) => set({ author: splitList(v) })} />
       <div className="row2">
         <Field label="系列" value={m.series ?? ''} onCommit={(series) => set({ series: series || undefined })} />

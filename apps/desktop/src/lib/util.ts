@@ -65,3 +65,6 @@ export async function pool<T, R>(items: T[], n: number, fn: (t: T, i: number) =>
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
   return out;
 }
+
+/** 标题这类字段不允许真的换行：粘贴进来的换行/制表统一变成一个空格 */
+export const toSingleLine = (s: string) => s.replace(/[\r\n\t]+/g, ' ');

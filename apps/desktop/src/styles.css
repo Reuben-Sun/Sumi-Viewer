@@ -245,6 +245,11 @@ textarea {
   resize: vertical;
   line-height: var(--lh-relaxed);
 }
+/* 长标题：自动折行、可下拉调高 */
+textarea.wrap-field {
+  min-height: 56px;
+  overflow-wrap: anywhere;
+}
 input[type='range'] {
   -webkit-appearance: none;
   appearance: none;
