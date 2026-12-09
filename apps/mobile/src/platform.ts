@@ -3,6 +3,7 @@ import { BlobReader, type RandomAccessReader } from '@sumi/core';
 import { idbGet, idbPut, idbDelete } from './db';
 import { credsOf, parseSmbUri, profileForUri, type SmbDiscovered, type SmbEntry, type SmbFoundBook, type SmbProfile } from './smb';
 import { smbProfiles } from './smbStore';
+import { mimeOf } from './location';
 
 /** 书籍文件引用：Android 为 content:// URI（已持久授权）或应用私有文件路径；Web 为 IndexedDB 中的 File */
 export interface BookRef {
@@ -48,6 +49,10 @@ export interface MobileFiles {
   haptic(kind?: 'light' | 'medium'): Promise<void>;
   /** 开着手势密码时置位：退到后台后任务管理器的缩略图会变空白 */
   setPrivacyLock(on: boolean): Promise<void>;
+  /** 调系统分享面板把这个文件发出去 */
+  share(ref: BookRef): Promise<void>;
+  /** 导出到用户选的文件夹；返回 saved=false 表示用户取消 */
+  exportTo(ref: BookRef): Promise<{ saved: boolean; bytes?: number; error?: string }>;
 }
 
 // ───────────────────────── Android 原生插件 ─────────────────────────
@@ -94,6 +99,8 @@ interface SumiFilesPlugin {
   systemTheme(): Promise<{ dark: boolean }>;
   haptic(o: { kind?: string }): Promise<void>;
   setPrivacyLock(o: { on: boolean }): Promise<{ on: boolean }>;
+  share(o: { uri: string; name: string; mime?: string }): Promise<void>;
+  exportTo(o: { uri: string; name: string; mime?: string }): Promise<{ saved: boolean; bytes?: number; error?: string }>;
   smbDownload(o: {
     host: string;
     port: number;
@@ -283,6 +290,12 @@ const androidFiles: MobileFiles = {
   async setPrivacyLock(on) {
     await SumiFiles.setPrivacyLock({ on }).catch(() => undefined);
   },
+  async share(ref) {
+    await SumiFiles.share({ uri: ref.uri, name: ref.name, mime: mimeOf(ref.name) });
+  },
+  async exportTo(ref) {
+    return SumiFiles.exportTo({ uri: ref.uri, name: ref.name, mime: mimeOf(ref.name) });
+  },
   async smbDownload(profile, path, name) {
     const r = await SumiFiles.smbDownload({
       host: profile.host,
@@ -391,6 +404,12 @@ const webFiles: MobileFiles = {
   },
   async setPrivacyLock() {
     /* 浏览器没有对应能力 */
+  },
+  async share(ref) {
+    throw new Error('浏览器里不支持分享，请用桌面端导出');
+  },
+  async exportTo(ref) {
+    throw new Error('浏览器里不支持导出到文件夹');
   },
   async onHardwareKey() {
     return () => undefined;

@@ -1,8 +1,10 @@
 package com.sumi.viewer;
 
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.Intent;
+import android.net.Uri;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
@@ -12,6 +14,8 @@ import android.util.Base64;
 import android.view.WindowManager;
 
 import androidx.activity.result.ActivityResult;
+
+import androidx.core.content.FileProvider;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -697,6 +701,127 @@ public class SumiFilesPlugin extends Plugin {
             pendingLaunch = null;
         }
         call.resolve(ret);
+    }
+
+    /**
+     * 分享 / 导出时拿到"对方能读"的 URI：
+     *   file://…（拷贝进私有目录的书）→ FileProvider 的 content://
+     *   content://…（系统选择器选的）  → 原样用，配合 FLAG_GRANT_READ_URI_PERMISSION
+     */
+    private Uri shareableUri(String raw) {
+        Uri uri = Uri.parse(raw);
+        if (ContentResolver.SCHEME_FILE.equals(uri.getScheme())) {
+            return FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", new File(uri.getPath()));
+        }
+        return uri;
+    }
+
+    private static String mimeOf(String name) {
+        String n = name == null ? "" : name.toLowerCase();
+        if (n.endsWith(".mcomic")) return "application/x-mcomic";
+        if (n.endsWith(".pdf")) return "application/pdf";
+        if (n.endsWith(".cbz") || n.endsWith(".zip")) return "application/vnd.comicbook+zip";
+        if (n.endsWith(".png")) return "image/png";
+        if (n.endsWith(".jpg") || n.endsWith(".jpeg")) return "image/jpeg";
+        if (n.endsWith(".webp")) return "image/webp";
+        if (n.endsWith(".gif")) return "image/gif";
+        if (n.endsWith(".avif")) return "image/avif";
+        return "application/octet-stream";
+    }
+
+    /** 分享出去：调系统分享面板，接收方拿到的是只读授权 */
+    @PluginMethod
+    public void share(PluginCall call) {
+        String raw = call.getString("uri");
+        String name = call.getString("name", "book");
+        if (raw == null) {
+            call.reject("缺少 uri");
+            return;
+        }
+        Activity act = getActivity();
+        if (act == null) {
+            call.reject("没有界面");
+            return;
+        }
+        try {
+            Uri uri = shareableUri(raw);
+            String mime = call.getString("mime", mimeOf(name));
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType(mime);
+            send.putExtra(Intent.EXTRA_STREAM, uri);
+            send.putExtra(Intent.EXTRA_TITLE, name);
+            send.setClipData(ClipData.newRawUri(name, uri));
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            act.startActivity(Intent.createChooser(send, name));
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("分享失败：" + e.getMessage());
+        }
+    }
+
+    /** 导出到文件夹：系统"保存到"面板选目标，再把字节流写过去 */
+    @PluginMethod
+    public void exportTo(PluginCall call) {
+        String raw = call.getString("uri");
+        String name = call.getString("name", "book");
+        if (raw == null) {
+            call.reject("缺少 uri");
+            return;
+        }
+        Intent create = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        create.addCategory(Intent.CATEGORY_OPENABLE);
+        create.setType(call.getString("mime", mimeOf(name)));
+        create.putExtra(Intent.EXTRA_TITLE, name);
+        startActivityForResult(call, create, "exportResult");
+    }
+
+    @ActivityCallback
+    private void exportResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        Intent data = result.getData();
+        if (result.getResultCode() != Activity.RESULT_OK || data == null || data.getData() == null) {
+            JSObject ret = new JSObject();
+            ret.put("saved", false);
+            call.resolve(ret);
+            return;
+        }
+        final Uri target = data.getData();
+        final String raw = call.getString("uri");
+        io.execute(() -> {
+            JSObject ret = new JSObject();
+            try (InputStream in = openStream(raw); OutputStream out = getContext().getContentResolver().openOutputStream(target)) {
+                if (in == null || out == null) throw new Exception("打不开文件");
+                byte[] buf = new byte[1 << 16];
+                long total = 0;
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                    total += n;
+                }
+                out.flush();
+                ret.put("saved", true);
+                ret.put("bytes", total);
+            } catch (Exception e) {
+                ret.put("saved", false);
+                ret.put("error", String.valueOf(e.getMessage()));
+            }
+            Activity act = getActivity();
+            if (act != null) act.runOnUiThread(() -> call.resolve(ret));
+        });
+    }
+
+    /** 统一的开流方式：私有文件走 FileInputStream，content:// 走 ContentResolver */
+    private InputStream openStream(String raw) throws Exception {
+        Uri uri = Uri.parse(raw);
+        if (ContentResolver.SCHEME_FILE.equals(uri.getScheme())) {
+            File f = new File(uri.getPath());
+            if (f.getPath().startsWith(getContext().getFilesDir().getPath())) {
+                return new java.io.FileInputStream(f);
+            }
+            // 私有目录以外的 file:// 不能直读，交给 ContentResolver 兜底
+            return getContext().getContentResolver().openInputStream(uri);
+        }
+        return getContext().getContentResolver().openInputStream(uri);
     }
 
     private File booksDir() {

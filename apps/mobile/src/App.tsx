@@ -11,6 +11,7 @@ import { files, type BookRef } from './platform';
 import { mobileLibrary, seriesPath, thumbUrl, useMobileLibrary, type MobileItem, type SortKey } from './library';
 import { smbProfiles } from './smbStore';
 import { collectTags, fitCount, hasTag, splitTrash, tagbarBudget } from './tagfilter';
+import { placeOf } from './location';
 import { TrashView } from './TrashView';
 import { LockScreen } from './LockScreen';
 import { lockStore, useLock } from './lockStore';
@@ -119,6 +120,30 @@ export function App() {
     void files.setBrightness(-1);
     await o?.source.close().catch(() => undefined);
   }, []);
+
+  /** 分享 / 导出：把文件交给系统面板（分享给别的应用，或另存到某个文件夹） */
+  const shareItem = useCallback(
+    async (it: MobileItem) => {
+      try {
+        await files.share(it.ref);
+      } catch (e) {
+        toast.show(errText(e));
+      }
+    },
+    [toast],
+  );
+  const exportItem = useCallback(
+    async (it: MobileItem) => {
+      try {
+        const r = await files.exportTo(it.ref);
+        if (r.saved) toast.show(`已导出 ${it.ref.name}`);
+        else if (r.error) toast.show(`导出失败：${r.error}`);
+      } catch (e) {
+        toast.show(errText(e));
+      }
+    },
+    [toast],
+  );
 
   const openItem = useCallback(
     async (item: MobileItem) => {
@@ -733,6 +758,26 @@ export function App() {
               详情
             </button>
             <button
+              className="m-pop-item"
+              onClick={() => {
+                const it = pop.item;
+                setPop(null);
+                void shareItem(it);
+              }}
+            >
+              分享…
+            </button>
+            <button
+              className="m-pop-item"
+              onClick={() => {
+                const it = pop.item;
+                setPop(null);
+                void exportItem(it);
+              }}
+            >
+              导出到文件夹…
+            </button>
+            <button
               className="m-pop-item danger"
               onClick={() => {
                 const it = pop.item;
@@ -770,6 +815,21 @@ export function App() {
                 <div className="m-dim small">{sheet.ref.name}</div>
               </div>
             </div>
+            {(() => {
+              const where = placeOf(sheet.ref);
+              return (
+                <div className="m-loc">
+                  <div className="m-loc-row">
+                    <span className="m-loc-badge">{where.label}</span>
+                    <span className="m-loc-dir" title={where.dir ? `${where.dir}/${where.name}` : where.name}>
+                      {where.dir ? `${where.dir}/` : ''}
+                      <b>{where.name}</b>
+                    </span>
+                  </div>
+                  <div className="m-loc-hint">{where.hint}</div>
+                </div>
+              );
+            })()}
             {(sheet.tags?.length ?? 0) > 0 && (
               <>
                 <div className="m-dim small">文件内标签</div>
@@ -799,6 +859,12 @@ export function App() {
             )}
             <button className="m-sheet-btn" onClick={() => (setSheet(null), void mobileLibrary.add(sheet.ref))}>
               重新读取信息
+            </button>
+            <button className="m-sheet-btn" onClick={() => void shareItem(sheet)}>
+              分享…
+            </button>
+            <button className="m-sheet-btn" onClick={() => void exportItem(sheet)}>
+              导出到文件夹…
             </button>
             <button
               className="m-sheet-btn danger"

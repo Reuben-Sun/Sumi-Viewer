@@ -1105,6 +1105,44 @@ textarea {
   color: var(--accent);
   opacity: 0.75;
 }
+/* 详情里的"文件在哪"：位置标签 + 路径 */
+.m-loc {
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-md);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--surface);
+}
+.m-loc-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.m-loc-badge {
+  flex: none;
+  font-size: var(--fs-xs);
+  padding: 2px 8px;
+  border-radius: var(--r-full);
+  background: color-mix(in oklab, var(--accent) 18%, transparent);
+  color: var(--accent);
+  font-weight: var(--fw-medium);
+}
+.m-loc-dir {
+  font-size: var(--fs-sm);
+  color: var(--fg-secondary);
+  word-break: break-all;
+  line-height: 1.45;
+}
+.m-loc-dir b {
+  color: var(--fg);
+  font-weight: var(--fw-medium);
+}
+.m-loc-hint {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-xs);
+  color: var(--fg-subtle);
+  line-height: 1.5;
+}
 .m-sheet-tags {
   display: flex;
   flex-wrap: wrap;
