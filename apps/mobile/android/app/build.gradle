@@ -43,6 +43,11 @@ android {
         }
     }
     buildTypes {
+        // debug 包也用发布签名：这样本地 `adb install -r` 的调试包和 CI 产出的正式包
+        // 是同一个身份，可以互相覆盖升级（资源、进度都保留），不会因为签名不同而要卸载重装。
+        debug {
+            if (hasReleaseKeystore) signingConfig signingConfigs.release
+        }
         release {
             minifyEnabled true
             shrinkResources true
