@@ -662,8 +662,10 @@ def use(name=None, placement=None):
         print("wrote apps/desktop/build/icon.ico")
 
         # 安卓：自适应图标 foreground（只有墨迹）、旧式方形与圆形图标、启动页图形
-        foreground = Image.open(render_ink(design, folder, "foreground", side=0.60)).convert("RGBA")
-        splash = Image.open(render_ink(design, folder, "splash", side=0.52, mono=True)).convert("RGBA")
+        # 自适应图标：108dp 画布只有中间 72dp 会被显示（圆角/圆形蒙版再削一圈），
+        # 所以墨迹要按 0.60 × 72/108 ≈ 0.42 画，蒙版里看起来才和桌面版的白边一样宽。
+        foreground = Image.open(render_ink(design, folder, "foreground", side=0.42)).convert("RGBA")
+        splash = Image.open(render_ink(design, folder, "splash", side=0.44, mono=True)).convert("RGBA")
         round_master = Image.open(render_into(design, folder, "round", circle=True)).convert("RGBA")
         for density, factor in DENSITIES.items():
             folder_res = os.path.join(ANDROID_RES, f"mipmap-{density}")
