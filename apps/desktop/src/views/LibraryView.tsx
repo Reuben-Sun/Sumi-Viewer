@@ -570,7 +570,7 @@ function TagEditor({ tags, onChange }: { tags: string[]; onChange: (t: string[])
   const [v, setV] = useState('');
   const [hi, setHi] = useState(0);
   // 输入时有匹配就给匹配，没输入就给最近用过的几个
-  const sugg = useMemo(() => tagSuggestions(data.knownTags ?? [], v, tags, 8), [data.knownTags, v, tags]);
+  const sugg = useMemo(() => tagSuggestions(data.knownTags ?? [], v, tags), [data.knownTags, v, tags]);
 
   const commit = (picked: string[]) => {
     if (!picked.length) return;
@@ -797,7 +797,7 @@ function MultiInspector({ items, onRemove }: { items: LibraryItem[]; onRemove: (
   // 建议 = 用过的标签里，这批书还没有的那些
   const batchSugg = useMemo(() => {
     const have = new Set(items.flatMap((it) => it.tags));
-    return tagSuggestions(data.knownTags ?? [], tag, [...have], 8);
+    return tagSuggestions(data.knownTags ?? [], tag, [...have]);
   }, [data.knownTags, tag, items]);
 
   const addTag = (name?: string) => {

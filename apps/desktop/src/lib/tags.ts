@@ -28,7 +28,10 @@ export function rememberTags(known: readonly string[], added: readonly string[])
  * - 没输入时：最近用过的几个
  * 已经在书上的标签不再建议。
  */
-export function tagSuggestions(known: readonly string[], query: string, existing: readonly string[], limit = 8): string[] {
+/** 输入框下方最多给出的建议标签数（原先 8 个太少，翻倍） */
+export const SUGGEST_LIMIT = 16;
+
+export function tagSuggestions(known: readonly string[], query: string, existing: readonly string[], limit = SUGGEST_LIMIT): string[] {
   const q = norm(query);
   const has = new Set(existing.map(norm));
   const pool = known.filter((k) => !has.has(norm(k)));

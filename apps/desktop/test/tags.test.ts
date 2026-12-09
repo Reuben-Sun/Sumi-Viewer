@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergeTagPool, parseTagInput, rememberTags, tagSuggestions } from '../src/lib/tags';
+import { SUGGEST_LIMIT, mergeTagPool, parseTagInput, rememberTags, tagSuggestions } from '../src/lib/tags';
 
 describe('标签记忆', () => {
   it('新用的排前面', () => {
@@ -79,5 +79,21 @@ describe('首次迁移合并', () => {
     const r = mergeTagPool(['漫画'], ['漫画', '漢化']);
     expect(new Set(r)).toEqual(new Set(['漫画', '漢化']));
     expect(r.length).toBe(2);
+  });
+});
+
+describe('建议数量', () => {
+  const known = Array.from({ length: 40 }, (_, i) => `标签${i}`);
+  it('空输入时给出 16 个最近用过的', () => {
+    expect(tagSuggestions(known, '', [])).toEqual(known.slice(0, 16));
+    expect(SUGGEST_LIMIT).toBe(16);
+  });
+  it('已有的标签不占名额', () => {
+    const got = tagSuggestions(known, '', ['标签0', '标签1']);
+    expect(got).toHaveLength(16);
+    expect(got[0]).toBe('标签2');
+  });
+  it('输入匹配时同样最多 16 个', () => {
+    expect(tagSuggestions(known, '标签', [])).toHaveLength(16);
   });
 });
