@@ -9,11 +9,12 @@
  *   node scripts/release.mjs 0.2.0-beta.1     # 带 “-” 的版本号会发成预发布
  *
  * 会改的地方（版本号必须一致，CI 会校验 tag 与 apps/desktop/package.json 是否相同）：
- *   package.json、apps/desktop/package.json、apps/mobile/package.json、package-lock.json、
+ *   根目录与所有工作区包的 package.json（apps/*、packages/*）、package-lock.json、
+ *   packages/shell-ext/crate/Cargo.toml（[package] 的 version）与 Cargo.lock 中本 crate 的条目、
  *   apps/mobile/android/app/build.gradle（versionName；versionCode 自动 +1，安卓要求单调递增）
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -47,12 +48,33 @@ const cmp = (a, b) => {
 if (cmp(version, cur) < 0) die(`新版本 ${version} 小于当前 ${cur}`);
 
 // ── 改版本号（保留原文件格式，只替换 version 字段） ──
-for (const f of ['package.json', 'apps/desktop/package.json', 'apps/mobile/package.json']) {
+// 所有工作区包一起改：只改 apps 时，packages/* 会停在旧版本（v0.2.0 发版后就得手动补一个提交）
+const workspaces = ['apps', 'packages'].flatMap((d) =>
+  readdirSync(join(root, d))
+    .map((n) => `${d}/${n}/package.json`)
+    .filter((f) => existsSync(join(root, f))),
+);
+for (const f of ['package.json', ...workspaces]) {
   const p = join(root, f);
   const s = readFileSync(p, 'utf8');
   const next = s.replace(/("version"\s*:\s*")[^"]*(")/, `$1${version}$2`);
   if (next === s && !s.includes(`"version": "${version}"`)) die(`${f} 里找不到 version 字段`);
   writeFileSync(p, next);
+}
+
+// Rust crate：只改 [package] 段里的 version（依赖表里也有 version = "…"，不能动）
+const cargo = join(root, 'packages/shell-ext/crate/Cargo.toml');
+if (existsSync(cargo)) {
+  const c = readFileSync(cargo, 'utf8');
+  const next = c.replace(/(\[package\][^[]*?\nversion\s*=\s*")[^"]*(")/, `$1${version}$2`);
+  if (next === c && !c.includes(`version = "${version}"`)) die('Cargo.toml 的 [package] 里找不到 version');
+  writeFileSync(cargo, next);
+  // Cargo.lock 也记着本 crate 的版本；不同步的话下次 cargo build 会自己改它，留下一个脏文件
+  const lock = join(dirname(cargo), 'Cargo.lock');
+  if (existsSync(lock)) {
+    const l = readFileSync(lock, 'utf8');
+    writeFileSync(lock, l.replace(/(name = "mcomic_shell"\nversion = ")[^"]*(")/, `$1${version}$2`));
+  }
 }
 
 const gradle = join(root, 'apps/mobile/android/app/build.gradle');
