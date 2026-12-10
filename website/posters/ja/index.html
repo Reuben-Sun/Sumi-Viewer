@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ポスター · Sumi Viewer</title>
+    <link rel="icon" href="../../assets/icon.png" />
+    <link rel="stylesheet" href="../../assets/style.css" />
+    <style>
+      .wrap { max-width: 1100px; }
+      .grid { display: grid; gap: 28px; margin-top: 8px; }
+      figure { margin: 0; }
+      figure img {
+        width: 100%; height: auto; display: block;
+        border-radius: 12px;
+        border: 1px solid var(--hairline);
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.10);
+      }
+      figcaption { margin-top: 8px; font-size: 13px; color: var(--fg-subtle); }
+      @media (prefers-color-scheme: dark) {
+        figure img { box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5); }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="site">
+        <span class="mark">墨</span>
+        <span class="brand">Sumi Viewer</span>
+        <span class="spacer"></span>
+        <nav class="langs">
+          <a href="../zh-Hans/">简体中文</a>
+          <a href="../en/">English</a>
+          <a href="../ja/" aria-current="true">日本語</a>
+        </nav>
+      </header>
+
+      <h1>ポスター</h1>
+      <p class="sub">2880×1800 の製品ポスター 7 枚 · クリックで原寸表示</p>
+
+      <div class="grid">
+        <figure><a href="01-hero.png"><img src="01-hero.png" alt="概要" loading="lazy" /></a><figcaption>01 · 概要</figcaption></figure>
+        <figure><a href="02-reader.png"><img src="02-reader.png" alt="読書" loading="lazy" /></a><figcaption>02 · 読書</figcaption></figure>
+        <figure><a href="03-library.png"><img src="03-library.png" alt="ライブラリ" loading="lazy" /></a><figcaption>03 · ライブラリ</figcaption></figure>
+        <figure><a href="04-editor.png"><img src="04-editor.png" alt="エディター" loading="lazy" /></a><figcaption>04 · エディター</figcaption></figure>
+        <figure><a href="05-dark.png"><img src="05-dark.png" alt="ダークモード" loading="lazy" /></a><figcaption>05 · ダークモード</figcaption></figure>
+        <figure><a href="06-language.png"><img src="06-language.png" alt="3 言語の画面" loading="lazy" /></a><figcaption>06 · 3 言語の画面</figcaption></figure>
+        <figure><a href="07-privacy.png"><img src="07-privacy.png" alt="プライバシー" loading="lazy" /></a><figcaption>07 · プライバシー</figcaption></figure>
+      </div>
+
+      <footer class="site">
+        <a href="../../ja/help.html">ヘルプ</a>
+        <a href="../../ja/privacy.html">プライバシー</a>
+        <a href="https://github.com/Reuben-Sun/Sumi-Viewer">GitHub</a>
+        <a href="mailto:2824016820@qq.com">2824016820@qq.com</a>
+      </footer>
+    </div>
+  </body>
+</html>

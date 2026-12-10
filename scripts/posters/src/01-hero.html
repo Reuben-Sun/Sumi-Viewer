@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<!-- 总览：一句话说清是什么 + 资料库全貌。渲染到 docs/posters/<lang>/01-hero.png -->
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="poster.css">
+<style>
+  .copy { position: absolute; left: 96px; top: 190px; width: 470px; }
+  .copy h1 { margin: 24px 0 24px; font-size: 62px; }
+  .copy .lead { margin-bottom: 34px; font-size: 21px; }
+  .shot.main { left: 600px; top: 180px; width: 900px; }
+</style>
+</head>
+<body>
+<div class="poster bg-light">
+  <div class="copy">
+    <span class="eyebrow"><img class="app-icon" src="icon.png" alt="" data-i18n="app.name"></span>
+    <h1 data-i18n="hero.title"></h1>
+    <p class="lead" data-i18n="hero.lead"></p>
+    <div class="pills">
+      <span class="pill" data-i18n="hero.p1"></span>
+      <span class="pill" data-i18n="hero.p2"></span>
+      <span class="pill" data-i18n="hero.p3"></span>
+      <span class="pill" data-i18n="hero.p4"></span>
+      <span class="pill" data-i18n="hero.p5"></span>
+    </div>
+  </div>
+  <img class="shot main bleed-right" data-shot="reader-double.png" alt="">
+</div>
+<script src="strings.js"></script>
+<script src="i18n.js"></script>
+</body>
+</html>

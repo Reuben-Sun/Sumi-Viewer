@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<!-- 三语界面：一份设置页、两个语言版本的书架并排，直观看到"同一处不同语言" -->
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="poster.css">
+<style>
+  .copy { position: absolute; left: 96px; top: 130px; width: 430px; }
+  .copy h2 { margin: 20px 0 20px; font-size: 46px; }
+  .copy .lead { font-size: 20px; margin-bottom: 30px; }
+  .shot.set { left: 560px; top: 120px; width: 470px; }
+  .shot.lib { left: 900px; top: 360px; width: 640px; }
+</style>
+</head>
+<body>
+<div class="poster bg-light">
+  <div class="copy">
+    <span class="eyebrow" data-i18n="lang.eyebrow"></span>
+    <h2 data-i18n="lang.title"></h2>
+    <p class="lead" data-i18n="lang.lead"></p>
+    <div class="stack">
+      <span class="pill" data-i18n="lang.p1"></span>
+      <span class="pill" data-i18n="lang.p2"></span>
+      <span class="pill" data-i18n="lang.p3"></span>
+    </div>
+  </div>
+  <img class="shot set" data-shot="settings-full.png" alt="">
+  <img class="shot lib bleed-right" data-shot="library.png" alt="">
+</div>
+<script src="strings.js"></script>
+<script src="i18n.js"></script>
+</body>
+</html>

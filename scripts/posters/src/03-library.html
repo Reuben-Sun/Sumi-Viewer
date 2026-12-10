@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<!-- 资料库：系列聚合、评分、标签、文件夹计数 -->
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="poster.css">
+<style>
+  .copy { position: absolute; left: 96px; top: 120px; width: 440px; }
+  .copy h2 { margin: 20px 0 22px; font-size: 46px; }
+  .copy .lead { font-size: 20px; margin-bottom: 30px; }
+  .shot.lib { left: 540px; top: 140px; width: 940px; }
+  .badge-stars { position: absolute; left: 96px; bottom: 88px; }
+</style>
+</head>
+<body>
+<div class="poster bg-light">
+  <div class="copy">
+    <span class="eyebrow" data-i18n="lib.eyebrow"></span>
+    <h2 data-i18n="lib.title"></h2>
+    <p class="lead" data-i18n="lib.lead"></p>
+    <ul class="features">
+      <li><span class="dot">01</span><div data-i18n="lib.f1"></div></li>
+      <li><span class="dot">02</span><div data-i18n="lib.f2"></div></li>
+      <li><span class="dot">03</span><div data-i18n="lib.f3"></div></li>
+      <li><span class="dot">04</span><div data-i18n="lib.f4"></div></li>
+    </ul>
+  </div>
+  <img class="shot lib bleed-right" data-shot="library-selected.png" alt="">
+</div>
+<script src="strings.js"></script>
+<script src="i18n.js"></script>
+</body>
+</html>

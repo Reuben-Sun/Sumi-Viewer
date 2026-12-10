@@ -7,7 +7,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: ['website/**', '.github/workflows/pages.yml']
+    paths: ['website/**', 'docs/posters/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -29,8 +29,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # 海报（docs/posters）随站点一起发布：拷进站点目录下的 posters/，
+      # 而不是在仓库里再存一份 35MB 的图片副本
+      - name: 组装站点
+        run: |
+          rm -rf _site && cp -R website _site
+          cp -R docs/posters _site/posters
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: website
+          path: _site
       - id: deploy
         uses: actions/deploy-pages@v4

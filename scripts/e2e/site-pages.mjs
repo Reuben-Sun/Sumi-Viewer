@@ -1,7 +1,7 @@
 // 文档站（website/）：三语帮助与隐私页的链接完整性、语言互跳、关键内容、无死链
 // 纯静态检查 + 本地起静态服务器实际打开一遍
 import { createServer } from 'node:http';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 
@@ -13,7 +13,12 @@ const check = (cond, msg) => {
   if (!cond) failed++;
 };
 
-const PAGES = ['index.html', 'zh-Hans/help.html', 'zh-Hans/privacy.html', 'en/help.html', 'en/privacy.html', 'ja/help.html', 'ja/privacy.html'];
+const PAGES = [
+  'index.html',
+  'zh-Hans/help.html', 'zh-Hans/privacy.html', 'posters/zh-Hans/index.html',
+  'en/help.html', 'en/privacy.html', 'posters/en/index.html',
+  'ja/help.html', 'ja/privacy.html', 'posters/ja/index.html',
+];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png' };
 
 // ── 静态检查 ──
@@ -31,8 +36,15 @@ for (const [page, src] of Object.entries(html)) {
   for (const m of src.matchAll(/(?:href|src)="([^"]+)"/g)) {
     const url = m[1];
     if (/^(https?:|mailto:|#)/.test(url)) continue;
-    const target = join(ROOT, dir, url.split('#')[0]);
-    if (!existsSync(target)) broken.push(`${page} → ${url}`);
+    const rel = url.split('#')[0];
+    const direct = join(ROOT, dir, rel);
+    // 海报图在 docs/posters，不在 website
+    const mapped = (() => {
+      const abs = join(dir, rel).replace(/\\/g, '/').replace(/^\.\//, '');
+      const m = /(?:^|\/)posters\/(zh-Hans|en|ja)\/([^/]+)$/.exec(abs);
+      return m ? join(resolve('docs/posters'), m[1], m[2]) : null;
+    })();
+    if (!existsSync(direct) && !(mapped && existsSync(mapped))) broken.push(`${page} → ${url}`);
   }
 }
 check(broken.length === 0, `站内链接全部有效${broken.length ? `（坏链：${broken.join('，')}）` : ''}`);
@@ -59,10 +71,26 @@ check(/lang="en"/.test(html['en/help.html']), '英文页 lang 属性正确');
 check(/lang="ja"/.test(html['ja/help.html']), '日文页 lang 属性正确');
 
 // ── 实际打开一遍（样式、字体、跳转） ──
+/**
+ * 站点发布时 website/ 与 docs/posters 会合并成同一个 _site/：
+ *   website/posters/<lang>/index.html  ← 海报页
+ *   docs/posters/<lang>/*.png          ← 海报图
+ * 本地校验时先找 website，找不到再到 docs/posters 里找（与工作流一致）。
+ */
+const resolveFile = (rel) => {
+  const direct = join(ROOT, rel);
+  if (existsSync(direct)) return direct;
+  const m = /^posters\/(zh-Hans|en|ja)\/([^/]+)$/.exec(rel.replace(/^\/+/, ''));
+  return m ? join(resolve('docs/posters'), m[1], m[2]) : null;
+};
+
 const server = createServer((req, res) => {
-  const path = decodeURIComponent((req.url || '/').split('?')[0]);
-  const file = join(ROOT, path === '/' ? 'index.html' : path);
-  if (!file.startsWith(ROOT) || !existsSync(file)) {
+  const path = decodeURIComponent((req.url || '/').split('?')[0]).replace(/^\/+/, '');
+  // website/ 里找不到就到 docs/posters 里找（发布时两者会合并）
+  let file = resolveFile(path === '' ? 'index.html' : path) ?? join(ROOT, '__missing__');
+  // 目录请求补上 index.html
+  if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
+  if (!existsSync(file)) {
     res.writeHead(404).end('not found');
     return;
   }
@@ -112,6 +140,22 @@ try {
   await page.waitForURL(/\/ja\/help\.html$/, { timeout: 8000 });
   check(true, '首页按系统语言（ja）跳到日语帮助');
   await ctx.close();
+
+  // 海报页：七张图都要真的加载出来（图片来自 docs/posters，靠映射提供）
+  const posterCtx = await browser.newContext({ viewport: { width: 1200, height: 1400 } });
+  for (const lang of ['zh-Hans', 'en', 'ja']) {
+    const p = await posterCtx.newPage();
+    await p.goto(`${base}/posters/${lang}/`);
+    await p.waitForLoadState('load');
+    const n = await p.locator('.grid img').count();
+    const loaded = await p.locator('.grid img').evaluateAll((els) =>
+      els.filter((i) => i.complete && i.naturalWidth > 0).length,
+    );
+    check(n === 7 && loaded === 7, `${lang} 海报页 7 张图全部加载（${loaded}/${n}）`);
+    if (lang === 'zh-Hans') await p.screenshot({ path: '/tmp/sumi-shots/site-posters.png' });
+    await p.close();
+  }
+  await posterCtx.close();
 
   // 深色模式渲染
   const ctxDark = await browser.newContext({ viewport: { width: 900, height: 1000 }, colorScheme: 'dark' });

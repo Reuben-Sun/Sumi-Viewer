@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<!-- 深色模式 -->
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="poster.css">
+<style>
+  .copy { position: absolute; left: 0; right: 0; top: 76px; text-align: center; }
+  .copy h2 { margin: 16px 0 14px; font-size: 52px; }
+  .copy .lead { font-size: 21px; }
+  .shot.reader { left: 190px; top: 300px; width: 700px; }
+  .shot.lib { left: 830px; top: 380px; width: 660px; }
+</style>
+</head>
+<body>
+<div class="poster bg-dark">
+  <div class="copy">
+    <span class="eyebrow" data-i18n="dark.eyebrow"></span>
+    <h2 data-i18n="dark.title"></h2>
+    <p class="lead" data-i18n="dark.lead"></p>
+  </div>
+  <img class="shot reader bleed-bottom" data-shot="reader-double-dark.png" alt="">
+  <img class="shot lib bleed-right" data-shot="library-dark.png" alt="">
+</div>
+<script src="strings.js"></script>
+<script src="i18n.js"></script>
+</body>
+</html>

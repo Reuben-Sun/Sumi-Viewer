@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>产品海报 · Sumi Viewer</title>
+    <link rel="icon" href="../../assets/icon.png" />
+    <link rel="stylesheet" href="../../assets/style.css" />
+    <style>
+      .wrap { max-width: 1100px; }
+      .grid { display: grid; gap: 28px; margin-top: 8px; }
+      figure { margin: 0; }
+      figure img {
+        width: 100%; height: auto; display: block;
+        border-radius: 12px;
+        border: 1px solid var(--hairline);
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.10);
+      }
+      figcaption { margin-top: 8px; font-size: 13px; color: var(--fg-subtle); }
+      @media (prefers-color-scheme: dark) {
+        figure img { box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5); }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="site">
+        <span class="mark">墨</span>
+        <span class="brand">Sumi Viewer</span>
+        <span class="spacer"></span>
+        <nav class="langs">
+          <a href="../zh-Hans/" aria-current="true">简体中文</a>
+          <a href="../en/">English</a>
+          <a href="../ja/">日本語</a>
+        </nav>
+      </header>
+
+      <h1>产品海报</h1>
+      <p class="sub">七张 2880×1800 的产品介绍图 · 点图看原尺寸</p>
+
+      <div class="grid">
+        <figure><a href="01-hero.png"><img src="01-hero.png" alt="总览" loading="lazy" /></a><figcaption>01 · 总览</figcaption></figure>
+        <figure><a href="02-reader.png"><img src="02-reader.png" alt="阅读" loading="lazy" /></a><figcaption>02 · 阅读</figcaption></figure>
+        <figure><a href="03-library.png"><img src="03-library.png" alt="资料库" loading="lazy" /></a><figcaption>03 · 资料库</figcaption></figure>
+        <figure><a href="04-editor.png"><img src="04-editor.png" alt="编辑器" loading="lazy" /></a><figcaption>04 · 编辑器</figcaption></figure>
+        <figure><a href="05-dark.png"><img src="05-dark.png" alt="深色模式" loading="lazy" /></a><figcaption>05 · 深色模式</figcaption></figure>
+        <figure><a href="06-language.png"><img src="06-language.png" alt="三语界面" loading="lazy" /></a><figcaption>06 · 三语界面</figcaption></figure>
+        <figure><a href="07-privacy.png"><img src="07-privacy.png" alt="隐私" loading="lazy" /></a><figcaption>07 · 隐私</figcaption></figure>
+      </div>
+
+      <footer class="site">
+        <a href="../../zh-Hans/help.html">帮助</a>
+        <a href="../../zh-Hans/privacy.html">隐私说明</a>
+        <a href="https://github.com/Reuben-Sun/Sumi-Viewer">GitHub</a>
+        <a href="mailto:2824016820@qq.com">2824016820@qq.com</a>
+      </footer>
+    </div>
+  </body>
+</html>

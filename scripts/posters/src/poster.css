@@ -1,0 +1,196 @@
+/*
+ * Shared look for the product posters. Every poster is a 1440x900 CSS page rendered at 2x, which
+ * gives 2880x1800 pixels. Edit the HTML for copy and layout, then run Scripts/render-posters.sh.
+ */
+:root {
+  --ink: #1f2328;
+  --muted: #59636e;
+  --accent: #0969da;
+  --accent-soft: #ddf4ff;
+  --paper: #f6f8fa;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 1440px;
+  height: 900px;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+.poster {
+  position: relative;
+  width: 1440px;
+  height: 900px;
+  overflow: hidden;
+}
+
+/* Backgrounds */
+.bg-light {
+  background:
+    radial-gradient(1200px 700px at 85% -10%, #dbeafe 0%, transparent 60%),
+    radial-gradient(900px 600px at -10% 110%, #ede9fe 0%, transparent 55%),
+    linear-gradient(180deg, #fbfcfe 0%, #f1f4f9 100%);
+}
+.bg-dark {
+  color: #f0f6fc;
+  background:
+    radial-gradient(1000px 700px at 80% 0%, #1e3a8a 0%, transparent 60%),
+    radial-gradient(900px 700px at 0% 100%, #4c1d95 0%, transparent 55%),
+    linear-gradient(180deg, #0d1117 0%, #010409 100%);
+}
+.bg-dark .muted { color: #9198a1; }
+
+/* Type */
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+.bg-dark .eyebrow { color: #58a6ff; }
+.eyebrow img { width: 36px; height: 36px; }
+
+h1 {
+  font-size: 64px;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+h2 {
+  font-size: 48px;
+  line-height: 1.2;
+  font-weight: 700;
+}
+.lead {
+  font-size: 22px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.muted { color: var(--muted); }
+
+/* Feature lists */
+.features {
+  list-style: none;
+  display: grid;
+  gap: 18px;
+}
+.features li {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 14px;
+  align-items: start;
+  font-size: 19px;
+  line-height: 1.5;
+}
+.features li b { display: block; font-size: 21px; margin-bottom: 2px; }
+.features .dot {
+  width: 36px; height: 36px;
+  border-radius: 10px;
+  display: grid; place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 18px; font-weight: 700;
+}
+.bg-dark .features .dot { background: rgba(56, 139, 253, 0.18); color: #58a6ff; }
+
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.pill {
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 600;
+  background: rgba(9, 105, 218, 0.08);
+  color: var(--accent);
+}
+.bg-dark .pill { background: rgba(56, 139, 253, 0.16); color: #79c0ff; }
+
+/* Screenshots are captured without the window's shadow; the poster draws a softer one. A window is
+   1440x900 points, captured at 2x; give a .shot a width and the height follows. */
+.shot {
+  position: absolute;
+  display: block;
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.08),
+    0 24px 60px rgba(15, 23, 42, 0.18),
+    0 8px 20px rgba(15, 23, 42, 0.10);
+}
+.bg-dark .shot {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.10),
+    0 30px 80px rgba(0, 0, 0, 0.55);
+}
+/* A window running off the poster's edge keeps only its visible corners round. */
+.shot.bleed-right { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.shot.bleed-left { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.shot.bleed-bottom { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+
+/* Japanese takes Japanese glyph forms; German's long words break rather than overflow. */
+html[data-lang="ja"] body { font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif; }
+html[data-lang="de"] h1, html[data-lang="de"] h2 { hyphens: auto; overflow-wrap: break-word; }
+/* Japanese headings run in whole words a little smaller, so phrases don't break mid-word. */
+html[data-lang="ja"] h2 { font-size: 44px; word-break: keep-all; line-break: strict; }
+html[data-lang="ja"] h1 { word-break: keep-all; }
+
+/* ── Sumi Viewer 的补充 ── */
+html[data-lang="ja"] body {
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+}
+html[data-lang="zh-Hans"] body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+
+/* 墨色强调（与应用同色） */
+:root {
+  --ink-accent: #0969da;
+  --ink-warm: #b45309;
+}
+.eyebrow img.app-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22);
+}
+
+/* 侧栏式竖排小标签 */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.stack .pill { align-self: flex-start; }
+
+/* 截图：只保留可见的圆角 */
+.shot.bleed-bottom { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.shot.bleed-top { border-top-left-radius: 0; border-top-right-radius: 0; }
+
+/* 小说明书式脚注 */
+.footnote {
+  font-size: 15px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.footnote::before {
+  content: "";
+  width: 22px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.4;
+}
+.bg-dark .footnote { color: #9198a1; }
+
+/* 数值强调（评分、页数这类） */
+.stat-row { display: flex; gap: 40px; }
+.stat b { display: block; font-size: 40px; line-height: 1.1; letter-spacing: -0.02em; }
+.stat span { font-size: 15px; color: var(--muted); }
+.bg-dark .stat span { color: #9198a1; }
+
+/* 星级 */
+.stars-row { display: flex; gap: 4px; font-size: 26px; color: #e2b04a; letter-spacing: 2px; }
