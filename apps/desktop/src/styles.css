@@ -501,6 +501,27 @@ input[type='checkbox'] {
   color: var(--fg-subtle);
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
+  padding-left: var(--sp-2);
+  flex: none;
+}
+/* 文件夹行的计数常显；悬停时加深一点，与行本身的反馈同步 */
+.side-folder .side-count {
+  color: var(--fg-subtle);
+  opacity: 0.85;
+  transition: opacity var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.side-folder:hover .side-count {
+  opacity: 1;
+  color: var(--fg-secondary);
+}
+/* 星级分组：行内是五颗小星 + 数量 */
+.side-rating .side-label {
+  display: flex;
+  align-items: center;
+}
+/* 侧栏的空星压得更淡：一行五颗星里高亮的颗数一眼可数 */
+.side-rating .stars .star:not(.on) {
+  opacity: 0.45;
 }
 .side-folder {
   display: flex;
@@ -662,6 +683,92 @@ input[type='checkbox'] {
 .card-title .fav {
   color: var(--warning);
   margin-right: 3px;
+}
+.card-sub .stars {
+  vertical-align: -1px;
+}
+.card-sub:has(> .stars) {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+/* ───────────── 星级评分 ───────────── */
+.stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  flex: none;
+}
+.stars .star {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: var(--fg-subtle);
+  border-radius: var(--r-xs);
+  transition: color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+.stars .star svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  display: block;
+}
+.stars .star.on {
+  color: var(--warning);
+}
+.stars .star.on svg {
+  fill: currentColor;
+}
+.stars:not(.readonly) .star:hover {
+  transform: scale(1.12);
+}
+/* 聚焦圈收成方块内的柔和高亮：星形本身太小，外扩一圈光环会显得脏 */
+.stars:not(.readonly) .star:focus-visible {
+  outline: none;
+  background: var(--accent-muted);
+  color: var(--warning);
+}
+.stars.readonly {
+  cursor: default;
+  pointer-events: none;
+}
+.stars.sm .star {
+  width: 10px;
+  height: 10px;
+}
+.stars.md .star {
+  width: 16px;
+  height: 16px;
+}
+.stars.lg .star {
+  width: 24px;
+  height: 24px;
+}
+.stars.lg {
+  gap: 2px;
+}
+/* 详情栏：居中一排大星 + 文字说明 */
+.insp-rating {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0 var(--sp-1);
+}
+.insp-rating.left {
+  align-items: flex-start;
+}
+.insp-rating-text {
+  font-size: var(--fs-xs);
+  color: var(--fg-subtle);
+  font-variant-numeric: tabular-nums;
 }
 .empty {
   flex: 1;

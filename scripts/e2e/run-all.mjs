@@ -9,6 +9,7 @@ const suites = [
   'desktop-writeback',
   'desktop-folder-import',
   'desktop-folder-return',
+  'desktop-rating',
   'reader-edges',
   'quality-check',
   'theme-shots',

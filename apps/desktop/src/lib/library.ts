@@ -44,7 +44,7 @@ export interface LibraryItem {
   error?: string;
 }
 
-export type SortKey = 'added' | 'title' | 'opened' | 'series' | 'size';
+export type SortKey = 'added' | 'title' | 'opened' | 'series' | 'size' | 'rating';
 
 export interface LibraryData {
   version: 1;
@@ -54,6 +54,8 @@ export interface LibraryData {
   readerSettings: Partial<ReaderSettings>;
   encode: EncodeOptions;
   thumbSize: number;
+  /** 是否在书封下显示星级（默认关闭：评分平时只在右侧详情里看） */
+  showStars: boolean;
   sort: SortKey;
   /** 用过的标签（最近在前），打标签时给建议 */
   knownTags: string[];
@@ -67,6 +69,7 @@ const EMPTY: LibraryData = {
   readerSettings: {},
   encode: DEFAULT_ENCODE,
   thumbSize: 170,
+  showStars: false,
   sort: 'added',
   knownTags: [],
 };
@@ -149,6 +152,13 @@ class LibraryStore {
 
   patchItem(id: string, patch: Partial<LibraryItem>) {
     this.update((d) => ({ ...d, items: d.items.map((it) => (it.id === id ? { ...it, ...patch } : it)) }));
+  }
+
+  /** 批量打星（1–5；传 0 清除评分） */
+  setRating(ids: string[], rating: number) {
+    const set = new Set(ids);
+    const value = rating >= 1 && rating <= 5 ? rating : undefined;
+    this.update((d) => ({ ...d, items: d.items.map((it) => (set.has(it.id) ? { ...it, rating: value } : it)) }));
   }
 
   byPath(path: string) {

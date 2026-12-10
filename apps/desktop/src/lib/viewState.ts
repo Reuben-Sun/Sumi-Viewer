@@ -16,10 +16,11 @@ export type Filter =
   | { k: 'series'; v: string }
   | { k: 'tag'; v: string }
   | { k: 'folder'; v: string }
-  | { k: 'kind'; v: LibraryItem['kind'] };
+  | { k: 'kind'; v: LibraryItem['kind'] }
+  | { k: 'rating'; v: number };
 
 export const sameFilter = (a: Filter, b: Filter) =>
-  a.k === b.k && (a as { v?: string }).v === (b as { v?: string }).v;
+  a.k === b.k && (a as { v?: string | number }).v === (b as { v?: string | number }).v;
 
 export interface LibraryViewState {
   filter: Filter;
@@ -62,10 +63,10 @@ export function validFilter(f: Filter, ctx: { folders: string[]; tags: string[];
 
 // ---------- 侧栏分组折叠 ----------
 
-export type SectionKey = 'kind' | 'folders' | 'series' | 'tags';
+export type SectionKey = 'kind' | 'rating' | 'folders' | 'series' | 'tags';
 
 const COLLAPSE_KEY = 'sumi:side-collapsed';
-const SECTIONS: SectionKey[] = ['kind', 'folders', 'series', 'tags'];
+const SECTIONS: SectionKey[] = ['kind', 'rating', 'folders', 'series', 'tags'];
 
 export function parseCollapsed(raw: string | null | undefined): SectionKey[] {
   if (!raw) return [];

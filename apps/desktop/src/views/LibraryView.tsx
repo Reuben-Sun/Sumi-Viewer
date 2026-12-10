@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent }
 import { naturalCompare } from '@sumi/core';
 import { useApp } from '../context';
 import { library, thumbUrl, useLibrary, type LibraryItem, type SortKey } from '../lib/library';
+import { folderCounts, matchesFilter, ratingCounts, sortByRating, STARS, type Star } from '../lib/libraryFilter';
 import { needsWriteBack } from '../lib/writeback';
 import { parseTagInput, tagSuggestions } from '../lib/tags';
 import { sumi } from '../lib/sumi';
@@ -48,27 +49,71 @@ export function Cover({ item, className, progress }: { item: LibraryItem; classN
   );
 }
 
-function matches(it: LibraryItem, f: Filter): boolean {
-  switch (f.k) {
-    case 'all':
-      return true;
-    case 'recent':
-      return !!it.lastOpenedAt;
-    case 'reading':
-      return !!it.progress && it.progress.page < it.progress.pageCount - 1;
-    case 'fav':
-      return !!it.favorite;
-    case 'missing':
-      return !!it.missing;
-    case 'series':
-      return it.series === f.v;
-    case 'tag':
-      return it.tags.includes(f.v) || it.fileTags.includes(f.v);
-    case 'folder':
-      return it.path.toLowerCase().startsWith(f.v.toLowerCase());
-    case 'kind':
-      return it.kind === f.v;
-  }
+/** 星级筛选：侧栏与详情都能用 */
+const starsOf = (n?: number) => (n && n >= 1 && n <= 5 ? n : 0);
+
+/**
+ * 1–5 星评分。可点（点同一颗星再次点击＝清除，所以 1 星也能取消），
+ * 悬停时整组亮到指针那一颗，便于预判；只读态用于卡片上的小星条。
+ */
+export function Stars({
+  value,
+  onChange,
+  size = 'md',
+  readOnly = false,
+  title,
+}: {
+  value?: number;
+  onChange?: (v: number) => void;
+  size?: 'sm' | 'md' | 'lg';
+  readOnly?: boolean;
+  title?: string;
+}) {
+  const [hover, setHover] = useState(0);
+  const v = starsOf(value);
+  const shown = hover || v;
+  return (
+    <div
+      className={`stars ${size} ${readOnly ? 'readonly' : ''}`}
+      role={readOnly ? 'img' : 'radiogroup'}
+      aria-label={title ?? '评分'}
+      title={title ?? (v ? `${v} 星` : '未评分')}
+    >
+      {STARS.map((n) => (
+        <button
+          key={n}
+          type="button"
+          className={`star ${n <= shown ? 'on' : ''}`}
+          disabled={readOnly}
+          tabIndex={readOnly ? -1 : 0}
+          role={readOnly ? undefined : 'radio'}
+          aria-checked={readOnly ? undefined : v === n}
+          aria-label={`${n} 星`}
+          onMouseEnter={() => !readOnly && setHover(n)}
+          onMouseLeave={() => !readOnly && setHover(0)}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (readOnly) return;
+            onChange?.(v === n ? 0 : n);
+          }}
+          onKeyDown={(e) => {
+            if (readOnly) return;
+            if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              onChange?.(Math.min(5, v + 1));
+            } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+              e.preventDefault();
+              onChange?.(Math.max(0, v - 1));
+            }
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z" />
+          </svg>
+        </button>
+      ))}
+    </div>
+  );
 }
 
 function sortItems(items: LibraryItem[], key: SortKey, filter: Filter) {
@@ -83,6 +128,8 @@ function sortItems(items: LibraryItem[], key: SortKey, filter: Filter) {
       return s.sort((a, b) => naturalCompare(a.series ?? '\uffff', b.series ?? '\uffff') || (a.volume ?? 0) - (b.volume ?? 0) || naturalCompare(a.title, b.title));
     case 'size':
       return s.sort((a, b) => b.size - a.size);
+    case 'rating':
+      return sortByRating(s);
     default:
       return s.sort((a, b) => b.addedAt - a.addedAt);
   }
@@ -141,7 +188,7 @@ export function LibraryView() {
     const q = query.trim().toLowerCase();
     const list = data.items.filter(
       (it) =>
-        matches(it, filter) &&
+        matchesFilter(it, filter) &&
         (!q ||
           it.title.toLowerCase().includes(q) ||
           it.author.some((a) => a.toLowerCase().includes(q)) ||
@@ -167,16 +214,20 @@ export function LibraryView() {
     () => ({
       all: data.items.length,
       recent: data.items.filter((i) => i.lastOpenedAt).length,
-      reading: data.items.filter((i) => matches(i, { k: 'reading' })).length,
+      reading: data.items.filter((i) => matchesFilter(i, { k: 'reading' })).length,
       fav: data.items.filter((i) => i.favorite).length,
       missing: data.items.filter((i) => i.missing).length,
       mcomic: data.items.filter((i) => i.kind === 'mcomic').length,
       pdf: data.items.filter((i) => i.kind === 'pdf').length,
       cbz: data.items.filter((i) => i.kind === 'cbz').length,
       image: data.items.filter((i) => i.kind === 'image').length,
+      rating: ratingCounts(data.items),
     }),
     [data.items],
   );
+  // 侧栏文件夹行上的书数（含子文件夹），随扫描结果变化
+  const folderN = useMemo(() => folderCounts(data.items, data.folders), [data.items, data.folders]);
+  const ratedTotal = useMemo(() => data.items.filter((i) => starsOf(i.rating) > 0).length, [data.items]);
 
   useLayoutEffect(() => {
     if (restoredScroll.current || !gridRef.current) return;
@@ -289,6 +340,12 @@ export function LibraryView() {
         : { label: '转换为 MCOMIC…', onClick: () => void app.newFromPaths([it.path]) },
       { sep: true },
       { label: it.favorite ? '取消收藏' : '收藏', onClick: () => library.patchItem(it.id, { favorite: !it.favorite }) },
+      // 评分：单选改这一本，多选一起打
+      ...[5, 4, 3, 2, 1].map((n) => ({
+        label: `${'★'.repeat(n)}${'☆'.repeat(5 - n)}${ids.length > 1 ? `　${ids.length} 项` : ''}`,
+        onClick: () => library.setRating(ids, n),
+      })),
+      ...(it.rating ? [{ label: '清除评分', onClick: () => library.setRating(ids, 0) }] : []),
       { label: '重新读取元数据', onClick: () => void library.refresh(it.path) },
       { label: '在文件夹中显示', onClick: () => void sumi.shell.show(it.path) },
       { sep: true },
@@ -310,13 +367,33 @@ export function LibraryView() {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const SideItem = ({ f, label, count, icon }: { f: Filter; label: string; count?: number; icon?: React.ReactNode }) => (
-    <div className={`side-item ${sameFilter(f, filter) ? 'active' : ''}`} onClick={() => pickFilter(f)} title={label}>
-      {icon}
-      <span className="side-label">{label}</span>
-      {count !== undefined && <span className="side-count">{count}</span>}
-    </div>
-  );
+  const SideItem = ({
+    f,
+    label,
+    count,
+    icon,
+    fullPath,
+  }: {
+    f: Filter;
+    label: React.ReactNode;
+    count?: number;
+    icon?: React.ReactNode;
+    /** 只用作 hover 提示（文件夹显示完整路径） */
+    fullPath?: string;
+  }) => {
+    const text = typeof label === 'string' ? label : undefined;
+    return (
+      <div
+        className={`side-item ${sameFilter(f, filter) ? 'active' : ''}`}
+        onClick={() => pickFilter(f)}
+        title={fullPath ? `${fullPath}\n${count ?? 0} 本` : text}
+      >
+        {icon}
+        <span className="side-label">{label}</span>
+        {count !== undefined && <span className="side-count">{count}</span>}
+      </div>
+    );
+  };
 
   const SectionHead = ({ k, label, count, children }: { k: SectionKey; label: string; count: number; children?: React.ReactNode }) => {
     const shut = collapsed.includes(k);
@@ -405,7 +482,7 @@ export function LibraryView() {
         </SectionHead>
         {folderView.shown.map((f) => (
           <div key={f} className="side-folder">
-            <SideItem f={{ k: 'folder', v: f }} label={basename(f)} icon={Ico.folder} />
+            <SideItem f={{ k: 'folder', v: f }} label={basename(f)} icon={Ico.folder} count={folderN[f]} fullPath={f} />
             <button className="icon-btn small" title="在此文件夹导入（zip 转出的 .mcomic 放这里）" onClick={() => void importIntoFolder(f)}>
               {Ico.plus}
             </button>
@@ -429,6 +506,20 @@ export function LibraryView() {
           <SideItem key={sv} f={{ k: 'series', v: sv }} label={sv} count={c} icon={Ico.stack} />
         ))}
         {series.length > 0 && <MoreRow k="series" hidden={seriesView.hidden} />}
+        {ratedTotal > 0 && <SectionHead k="rating" label="评分" count={ratedTotal} />}
+        {ratedTotal > 0 &&
+          [...STARS]
+            .reverse()
+            .filter((n) => counts.rating[n] > 0 || sameFilter({ k: 'rating', v: n }, filter))
+            .map((n) => (
+              <div key={n} className={`side-rating ${sameFilter({ k: 'rating', v: n }, filter) ? 'active' : ''}`}>
+                <SideItem
+                  f={{ k: 'rating', v: n }}
+                  label={<Stars value={n} size="sm" readOnly />}
+                  count={counts.rating[n]}
+                />
+              </div>
+            ))}
         {tags.length > 0 && <SectionHead k="tags" label="标签" count={tags.length} />}
         {tagView.shown.map(([t, c]) => (
           <SideItem key={t} f={{ k: 'tag', v: t }} label={t} count={c} icon={<span className="tag-dot" style={{ background: data.tagColors[t] ?? '#7a7d87' }} />} />
@@ -448,6 +539,7 @@ export function LibraryView() {
             <option value="title">标题</option>
             <option value="series">系列 / 卷</option>
             <option value="size">文件大小</option>
+            <option value="rating">评分</option>
           </select>
           <input
             type="range"
@@ -533,6 +625,7 @@ export function LibraryView() {
                     {it.title}
                   </div>
                   <div className="card-sub">
+                    {data.showStars && starsOf(it.rating) > 0 && <Stars value={it.rating} size="sm" readOnly />}
                     {it.error ? <span className="err">无法读取</span> : `${it.pageCount} 页${it.author.length ? ' · ' + it.author.join(', ') : ''}`}
                   </div>
                 </div>
@@ -686,6 +779,15 @@ function Inspector({ item }: { item: LibraryItem }) {
           {Ico.star}
         </button>
       </div>
+      <div className="insp-rating">
+        <Stars
+          value={item.rating}
+          size="lg"
+          title={item.rating ? `${item.rating} 星 · 再次点击同一颗可清除` : '点击星星评分（1–5）'}
+          onChange={(v) => library.setRating([item.id], v)}
+        />
+        <span className="insp-rating-text">{starsOf(item.rating) ? `${item.rating} 星` : '未评分'}</span>
+      </div>
       <div className="insp-label">标签（资料库）</div>
       <TagEditor tags={item.tags} onChange={(tags) => library.patchItem(item.id, { tags })} />
       {item.fileTags.length > 0 && (
@@ -765,6 +867,10 @@ function Inspector({ item }: { item: LibraryItem }) {
             <td>{pr ? `${pr.page + 1} / ${pr.pageCount}` : '未读'}</td>
           </tr>
           <tr>
+            <th>评分</th>
+            <td>{starsOf(item.rating) ? `${item.rating} / 5` : '—'}</td>
+          </tr>
+          <tr>
             <th>添加</th>
             <td>{fmtDate(item.addedAt)}</td>
           </tr>
@@ -794,6 +900,8 @@ function MultiInspector({ items, onRemove }: { items: LibraryItem[]; onRemove: (
   const app = useApp();
   const data = useLibrary();
   const [tag, setTag] = useState('');
+  // 选中项评分一致时才在星星上显示出来，否则留空（避免"看着是 0 星、下面写 3 星"）
+  const uniform = items.every((it) => starsOf(it.rating) === starsOf(items[0].rating));
   // 建议 = 用过的标签里，这批书还没有的那些
   const batchSugg = useMemo(() => {
     const have = new Set(items.flatMap((it) => it.tags));
@@ -844,6 +952,18 @@ function MultiInspector({ items, onRemove }: { items: LibraryItem[]; onRemove: (
           ))}
         </div>
       )}
+      <div className="insp-label">批量评分</div>
+      <div className="insp-rating left">
+        <Stars
+          value={uniform ? items[0].rating : undefined}
+          size="lg"
+          title={uniform ? '给选中的书一起打分' : '选中项评分不一致，点一颗即统一'}
+          onChange={(v) => library.setRating(items.map((it) => it.id), v)}
+        />
+        <span className="insp-rating-text">
+          {uniform ? (starsOf(items[0].rating) ? `${items[0].rating} 星` : '未评分') : '评分不一致'}
+        </span>
+      </div>
       <div className="insp-actions" style={{ marginTop: 16 }}>
         {items.some(needsWriteBack) && (
           <button
@@ -996,6 +1116,16 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
           ))}
         </div>
         <ShellExtPanel />
+        <div className="dialog-section">资料库</div>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={data.showStars}
+            onChange={(e) => library.update((d) => ({ ...d, showStars: e.target.checked }))}
+          />
+          在书封下显示星级
+        </label>
+        <p className="dim small">关闭时评分只在右侧详情里显示与编辑；侧栏的星级筛选不受影响。</p>
         <div className="dialog-section">导入 / 新建默认编码</div>
         <EncodeSettings value={data.encode} onChange={(encode) => library.update((d) => ({ ...d, encode }))} />
         <div className="row end">
