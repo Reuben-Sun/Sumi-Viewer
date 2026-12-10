@@ -3,6 +3,7 @@ import { Editor, initCore } from '@sumi/core';
 import { configurePdf } from '@sumi/reader';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { AppCtx, type AppActions } from './context';
+import appIcon from './assets/icon.png';
 import { library } from './lib/library';
 import { installIpcZstd, ipcFS, statPath, sumi } from './lib/sumi';
 import { importPaths, type ImportProgress } from './lib/importer';
@@ -462,7 +463,7 @@ export function App() {
     <AppCtx.Provider value={actions}>
       <div className="app">
         {!ready ? (
-          <div className="splash">墨 Sumi</div>
+          <div className="splash"><img className="splash-mark" src={appIcon} alt="" width={76} height={76} /><span>Sumi Viewer</span></div>
         ) : route.view === 'library' ? (
           <LibraryView />
         ) : route.view === 'reader' ? (

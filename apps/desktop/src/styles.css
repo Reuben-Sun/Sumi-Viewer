@@ -62,10 +62,18 @@ textarea {
   height: 100%;
   display: grid;
   place-content: center;
+  justify-items: center;
   gap: var(--sp-4);
   color: var(--fg-subtle);
   font-size: var(--fs-2xl);
-  letter-spacing: 0.32em;
+  letter-spacing: 0.06em;
+}
+.splash-mark {
+  width: 76px;
+  height: 76px;
+  border-radius: 18px;
+  display: block;
+  box-shadow: 0 0 0 1px var(--hairline), 0 8px 24px rgba(15, 23, 42, 0.16);
 }
 .center-msg {
   height: 100%;
@@ -387,17 +395,13 @@ input[type='checkbox'] {
   letter-spacing: 0.01em;
   -webkit-app-region: drag;
 }
+/* 侧栏品牌用应用图标本身（已裁掉图标自带的外投影，这里补发丝描边） */
 .brand-mark {
   width: 20px;
   height: 20px;
-  border-radius: var(--r-sm);
-  background: var(--fg);
-  color: var(--canvas);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
+  border-radius: 5px;
+  display: block;
+  box-shadow: 0 0 0 1px var(--hairline), 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 .side-section {
   margin: var(--sp-6) var(--sp-3) var(--sp-2);
@@ -794,13 +798,9 @@ input[type='checkbox'] {
 .empty-mark {
   width: 56px;
   height: 56px;
-  border-radius: var(--r-xl);
-  display: grid;
-  place-content: center;
-  background: var(--surface);
-  border: 1px solid var(--hairline);
-  font-size: var(--fs-3xl);
-  color: var(--fg-subtle);
+  border-radius: 14px;
+  display: block;
+  box-shadow: 0 0 0 1px var(--hairline), 0 2px 6px rgba(0, 0, 0, 0.10);
   margin-bottom: var(--sp-3);
 }
 

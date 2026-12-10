@@ -12,6 +12,7 @@ import { mobileLibrary, seriesPath, thumbUrl, useMobileLibrary, type MobileItem,
 import { smbProfiles } from './smbStore';
 import { collectTags, fitCount, hasTag, splitTrash, tagbarBudget } from './tagfilter';
 import { placeOf } from './location';
+import appIcon from './assets/icon.png';
 import { TrashView } from './TrashView';
 import { LockScreen } from './LockScreen';
 import { lockStore, useLock } from './lockStore';
@@ -494,7 +495,7 @@ export function App() {
         ) : (
           <>
             <button className="m-brand m-brand-btn" aria-label={t('lib.settings')} onClick={() => setSettingsOpen(true)}>
-              <span className="m-mark">墨</span>{t('m.shelf')}
+              <img className="m-mark" src={appIcon} alt="" width={26} height={26} />{t('m.shelf')}
             </button>
             <button className="m-icon m-trash-btn" aria-label={t('m.trash')} onClick={() => setTrashOpen(true)}>
               <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
@@ -569,7 +570,7 @@ export function App() {
 
         {lib.loaded && items.length === 0 ? (
           <div className="m-empty">
-            <div className="m-empty-mark">墨</div>
+            <img className="m-empty-mark" src={appIcon} alt="" width={64} height={64} />
             <p>{lib.items.length ? t('m.noMatch') : t('m.shelfEmpty')}</p>
             <p className="m-dim">{t('m.supported')}</p>
             {!lib.items.length && (

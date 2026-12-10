@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<!-- 系统预览：Finder 画廊视图里直接看到封面（截图来自真实的 Quick Look 缩略图扩展） -->
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="poster.css">
+<style>
+  .copy { position: absolute; left: 88px; top: 126px; width: 452px; }
+  .copy h2 { margin: 20px 0 20px; font-size: 42px; }
+  .copy .lead { font-size: 19px; margin-bottom: 26px; }
+  .copy .features li { font-size: 18px; line-height: 1.46; }
+  .copy .features li b { font-size: 19px; }
+  .copy .features { gap: 16px; }
+
+  /* Finder 截图裁成两块：画廊里的大封面，和底下那条缩略图 */
+  .shot.cover { left: 680px; top: 78px; width: 500px; border-radius: 16px; }
+  .shot.strip { left: 680px; top: 616px; width: 500px; border-radius: 8px; }
+  .caption {
+    position: absolute; left: 680px; top: 730px;
+    font-size: 15px; color: var(--muted);
+  }
+  /* macOS 之外的两处，用两行小标签说明，不抢主图 */
+  .also {
+    position: absolute; left: 680px; top: 762px;
+    display: flex; gap: 10px;
+  }
+  .also span {
+    padding: 7px 14px; border-radius: 999px;
+    font-size: 14px; font-weight: 600;
+    background: rgba(9, 105, 218, 0.08);
+    color: var(--accent);
+  }
+  .footnote { position: absolute; left: 88px; bottom: 56px; }
+</style>
+</head>
+<body>
+<div class="poster bg-light">
+  <div class="copy">
+    <span class="eyebrow" data-i18n="prev.eyebrow"></span>
+    <h2 data-i18n="prev.title"></h2>
+    <p class="lead" data-i18n="prev.lead"></p>
+    <ul class="features">
+      <li><span class="dot">01</span><div data-i18n="prev.f1"></div></li>
+      <li><span class="dot">02</span><div data-i18n="prev.f2"></div></li>
+      <li><span class="dot">03</span><div data-i18n="prev.f3"></div></li>
+    </ul>
+  </div>
+
+  <img class="shot cover" data-shot="finder-cover.png" alt="">
+  <img class="shot strip" data-shot="finder-strip.png" alt="">
+  <div class="caption" data-i18n="prev.caption"></div>
+  <div class="also">
+    <span data-i18n="prev.p1"></span>
+    <span data-i18n="prev.p2"></span>
+  </div>
+  <div class="footnote" data-i18n="prev.note"></div>
+</div>
+<script src="strings.js"></script>
+<script src="i18n.js"></script>
+</body>
+</html>

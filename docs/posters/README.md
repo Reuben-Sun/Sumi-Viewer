@@ -11,7 +11,7 @@
 | `04-editor.png` | MCOMIC 编辑：快存、替换不改 ID、整理空间、导入即转码 |
 | `05-dark.png` | 深色模式（阅读器与资料库同时换） |
 | `06-language.png` | 三语界面：设置页与书架并排 |
-| `07-privacy.png` | 隐私：不联网、数据本机、隐私说明可审计 |
+| `07-preview.png` | 系统预览：Finder 画廊视图（真实 Quick Look 缩略图）+ Windows / Android 说明 |
 
 README 里引用的是 `thumb/<lang>/*.webp`（宽 1400，约 70 KB，点击打开原图）——
 PNG 单张 2~3 MB，直接嵌进 GitHub README 首屏会很慢。缩略图由 `render-posters.mjs` 从 PNG 现生成，

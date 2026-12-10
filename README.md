@@ -61,7 +61,7 @@ Mac、Windows、Android 读同一份 `.mcomic`。界面也是同一套：手机�
 | | |
 |---|---|
 | <a href="docs/posters/zh-Hans/06-language.png"><img src="docs/posters/thumb/zh-Hans/06-language.webp" alt="三语" width="320"></a> | **三语界面**<br>简体中文 / English / 日本語，默认跟随系统语言。界面、菜单栏、帮助页面一起切，选择记在本地。 |
-| <a href="docs/posters/zh-Hans/07-privacy.png"><img src="docs/posters/thumb/zh-Hans/07-privacy.webp" alt="隐私" width="320"></a> | **隐私说明**<br>不联网、数据在本机、每条权限的用途都写清楚。设置 → 关于里一键打开。 |
+| <a href="docs/posters/zh-Hans/07-preview.png"><img src="docs/posters/thumb/zh-Hans/07-preview.webp" alt="系统预览" width="320"></a> | **系统预览**<br>封面与前几页存在文件里：macOS 走 Quick Look 缩略图扩展，Windows 带资源管理器缩略图 / 预览窗格 / 属性处理器，不打开软件也认得出。 |
 
 ## 平台
 

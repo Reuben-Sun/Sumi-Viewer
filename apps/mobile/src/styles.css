@@ -52,16 +52,15 @@ textarea {
   font-weight: var(--fw-semibold);
   letter-spacing: -0.01em;
 }
+/* 品牌标记就是应用图标本身：圆角画布被裁掉外投影，外面补一圈发丝描边，
+   这样浅色背景上也是一块看得见的图标，而不是一片白 */
 .m-mark {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--r-md);
-  background: var(--fg);
-  color: var(--canvas);
-  display: inline-grid;
-  place-content: center;
-  font-size: var(--fs-md);
-  font-weight: var(--fw-semibold);
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  flex: none;
+  display: block;
+  box-shadow: 0 0 0 1px var(--hairline), 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 .m-icon {
   border: 0;
@@ -244,15 +243,11 @@ textarea {
   font-size: var(--fs-lg);
 }
 .m-empty-mark {
-  width: 60px;
-  height: 60px;
-  border-radius: var(--r-xl);
-  display: grid;
-  place-content: center;
-  background: var(--surface);
-  border: 1px solid var(--hairline);
-  font-size: 30px;
-  color: var(--fg-subtle);
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  display: block;
+  box-shadow: 0 0 0 1px var(--hairline), 0 2px 6px rgba(0, 0, 0, 0.10);
   margin-bottom: var(--sp-3);
 }
 .m-btn {
@@ -953,8 +948,7 @@ textarea {
 .m-mark.big {
   width: 56px;
   height: 56px;
-  border-radius: var(--r-lg);
-  font-size: var(--fs-xl);
+  border-radius: 14px;
 }
 .m-set-about-name {
   font-size: var(--fs-xl);

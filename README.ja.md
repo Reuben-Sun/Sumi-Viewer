@@ -69,7 +69,7 @@ Mac・Windows・Android が同じ `.mcomic` を読みます。UI も同じひと
 | | |
 |---|---|
 | <a href="docs/posters/ja/06-language.png"><img src="docs/posters/thumb/ja/06-language.webp" alt="3 言語" width="320"></a> | **3 言語の画面**<br>简体中文 / English / 日本語。既定ではシステムの言語に従います。画面・macOS のメニューバー・ヘルプも一緒に切り替わり、選択は保存されます。 |
-| <a href="docs/posters/ja/07-privacy.png"><img src="docs/posters/thumb/ja/07-privacy.webp" alt="プライバシー" width="320"></a> | **プライバシー**<br>外部に接続せず、データは端末内、各権限の用途も明記。設定 → このアプリについて から開けます。 |
+| <a href="docs/posters/ja/07-preview.png"><img src="docs/posters/thumb/ja/07-preview.webp" alt="OS のプレビュー" width="320"></a> | **OS のプレビュー**<br>表紙と最初の数ページはファイルの中に。macOS は Quick Look のサムネイル拡張、Windows はエクスプローラーのサムネイル・プレビューウィンドウ・プロパティハンドラーで、アプリを開かずに分かります。 |
 
 ## 対応プラットフォーム
 

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { naturalCompare } from '@sumi/core';
 import { useApp } from '../context';
+import appIcon from '../assets/icon.png';
 import { library, thumbUrl, useLibrary, type LibraryItem, type SortKey } from '../lib/library';
 import { folderCounts, matchesFilter, ratingCounts, sortByRating, STARS, type Star } from '../lib/libraryFilter';
 import { needsWriteBack } from '../lib/writeback';
@@ -490,7 +491,7 @@ export function LibraryView() {
     >
       <aside className="sidebar">
         <div className="brand">
-          <span className="brand-mark">墨</span> Sumi Viewer
+          <img className="brand-mark" src={appIcon} alt="" width={20} height={20} /> Sumi Viewer
         </div>
         <div className="side-section">{t('lib.librarySection')}</div>
         <SideItem f={{ k: 'all' }} label={t('lib.all')} count={counts.all} icon={Ico.grid} />
@@ -608,7 +609,7 @@ export function LibraryView() {
 
         {items.length === 0 ? (
           <div className="empty">
-            <div className="empty-mark">墨</div>
+            <img className="empty-mark" src={appIcon} alt="" width={56} height={56} />
             <p>{data.items.length ? t('lib.noMatch') : t('lib.empty')}</p>
             <p className="dim">{t('lib.emptyHint')}</p>
             <div className="row">

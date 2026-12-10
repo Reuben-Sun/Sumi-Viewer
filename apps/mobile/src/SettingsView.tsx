@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import { brightnessToPercent, percentToBrightness, MIN_BRIGHTNESS_PERCENT } from './brightness';
+import appIcon from './assets/icon.png';
 import { errText } from './err';
 import { i18n, LANGS, LANG_NAMES, useT, type MessageKey } from './i18n';
 import { HELP_EMAIL, helpUrl, mailtoUrl, privacyUrl, REPO_URL } from './site';
@@ -280,10 +281,10 @@ export function SettingsView({
 
             <div className="m-set-section">{t('m.otherSection')}</div>
             <Card>
-              <LinkRow title={t('set.about')} sub="墨 Sumi Viewer" value={info.version} onClick={go('about')} />
+              <LinkRow title={t('set.about')} sub="Sumi Viewer" value={info.version} onClick={go('about')} />
             </Card>
 
-            <p className="m-set-foot">墨 · Sumi Viewer {info.version}</p>
+            <p className="m-set-foot">Sumi Viewer {info.version}</p>
           </>
         )}
 
@@ -553,9 +554,9 @@ export function SettingsView({
         {page === 'about' && (
           <>
             <div className="m-set-about-head">
-              <div className="m-mark big">墨</div>
+              <img className="m-mark big" src={appIcon} alt="" width={56} height={56} />
               <div>
-                <div className="m-set-about-name">墨 · Sumi Viewer</div>
+                <div className="m-set-about-name">Sumi Viewer</div>
                 <div className="m-set-item-sub">
                   {info.version}
                   {info.build ? ` · ${t('m.buildN', { n: info.build })}` : ''}

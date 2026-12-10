@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { mobileLibrary, useMobileLibrary, type MobileItem } from './library';
+import appIcon from './assets/icon.png';
 import { sortTrashed, splitTrash } from './tagfilter';
 import { useT } from './i18n';
 
@@ -42,7 +43,7 @@ export function TrashView({ onClose }: { onClose: () => void }) {
       <div className="m-main m-set-main">
         {trashed.length === 0 ? (
           <div className="m-empty">
-            <div className="m-empty-mark">墨</div>
+            <img className="m-empty-mark" src={appIcon} alt="" width={64} height={64} />
             <p>{t('m.trashEmpty')}</p>
             <p className="m-dim">{t('m.trashEmptyHint')}</p>
           </div>

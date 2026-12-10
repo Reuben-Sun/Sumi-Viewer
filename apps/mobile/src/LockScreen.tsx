@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cooldownMs, createLock, isValidPattern, MIN_POINTS, normalizePattern, verifyLock, type LockRecord } from './lock';
+import appIcon from './assets/icon.png';
 import { lockStore } from './lockStore';
 import { files } from './platform';
 import { useT } from './i18n';
@@ -178,7 +179,7 @@ export function LockScreen({ mode, onCancel }: { mode: Mode; onCancel?: () => vo
   return (
     <div className="m-lock">
       <div className="m-lock-head">
-        <div className="m-mark big">墨</div>
+        <img className="m-mark big" src={appIcon} alt="" width={56} height={56} />
         <div className="m-lock-title">{title}</div>
         <div className={`m-lock-msg ${error ? 'err' : ''}`}>
           {coolLeft > 0 ? t('m.patternWait', { n: coolLeft }) : (msg ?? (mode.kind === 'set' ? t('m.patternMin', { n: MIN_POINTS }) : ' '))}

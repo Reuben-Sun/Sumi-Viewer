@@ -71,7 +71,7 @@ settings lists every data location and the purpose of each permission.
 | | |
 |---|---|
 | <a href="docs/posters/en/06-language.png"><img src="docs/posters/thumb/en/06-language.webp" alt="Three languages" width="320"></a> | **Three languages**<br>简体中文 / English / 日本語, following the system language by default. The interface, the macOS menu bar and the help pages all switch together, and the choice is remembered. |
-| <a href="docs/posters/en/07-privacy.png"><img src="docs/posters/thumb/en/07-privacy.webp" alt="Privacy" width="320"></a> | **Privacy notice**<br>Never online, data stays local, every permission explained. One click from Settings → About. |
+| <a href="docs/posters/en/07-preview.png"><img src="docs/posters/thumb/en/07-preview.webp" alt="System preview" width="320"></a> | **System preview**<br>The cover and first pages live inside the file: a Quick Look thumbnail extension on macOS, Explorer thumbnail, preview pane and property handlers on Windows — recognised without opening the app. |
 
 ## Platforms
 
