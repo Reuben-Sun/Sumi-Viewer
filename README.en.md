@@ -79,7 +79,7 @@ settings lists every data location and the purpose of each permission.
 - **Android** (Capacitor): shelf, continue reading, SMB over the local network, pattern lock.
 - **iPadOS**: planned, reusing the same web UI.
 
-Format specification: [`temp/comic-format-design.md`](temp/comic-format-design.md). Roadmap: [`docs/PLAN.md`](docs/PLAN.md).
+Roadmap: [`docs/PLAN.md`](docs/PLAN.md); the core library is [`packages/core`](packages/core).
 
 ## Design decisions
 
@@ -334,7 +334,7 @@ Third-party components keep their own licences:
 | [jcifs-ng](https://github.com/AgNO3/jcifs-ng) | SMB on Android | LGPL-2.1 |
 | [Electron](https://www.electronjs.org/) / [Capacitor](https://capacitorjs.com/) | Desktop and Android shell | MIT |
 
-The MCOMIC format itself is defined and read/written by Sumi; the spec lives in
-[`temp/comic-format-design.md`](temp/comic-format-design.md).
+The MCOMIC format itself is defined and read/written by Sumi; the implementation lives in
+[`packages/core`](packages/core).
 
 Contact: [2824016820@qq.com](mailto:2824016820@qq.com)

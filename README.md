@@ -69,7 +69,7 @@ Mac、Windows、Android 读同一份 `.mcomic`。界面也是同一套：手机�
 - **Android**（Capacitor）：书架、继续阅读、SMB 局域网读取、手势密码。
 - **iPadOS**：后续，复用同一套 Web UI。
 
-格式规范见 [`temp/comic-format-design.md`](temp/comic-format-design.md)，开发大纲见 [`docs/PLAN.md`](docs/PLAN.md)。
+开发大纲见 [`docs/PLAN.md`](docs/PLAN.md)，核心库在 [`packages/core`](packages/core)。
 
 ## 设计取舍
 
@@ -303,6 +303,6 @@ npm run release -- 0.4.1 --push      # 改版本号 → 提交 → 打 tag → �
 | [jcifs-ng](https://github.com/AgNO3/jcifs-ng) | Android 的 SMB | LGPL-2.1 |
 | [Electron](https://www.electronjs.org/) / [Capacitor](https://capacitorjs.com/) | 桌面与安卓外壳 | MIT |
 
-MCOMIC 格式本身由 Sumi 定义与读写，规范见 [`temp/comic-format-design.md`](temp/comic-format-design.md)。
+MCOMIC 格式本身由 Sumi 定义与读写，实现见 [`packages/core`](packages/core)。
 
 联系方式：[2824016820@qq.com](mailto:2824016820@qq.com)

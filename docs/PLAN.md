@@ -1,6 +1,6 @@
 # Sumi Viewer 开发大纲
 
-> 依据：`temp/comic-format-design.md`（MCOMIC v1 格式设计）
+> 依据：`packages/core`（MCOMIC v1 的读写实现）
 
 ## 0. 技术路线调整（相对设计文档）
 

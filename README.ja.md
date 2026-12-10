@@ -79,7 +79,7 @@ Mac・Windows・Android が同じ `.mcomic` を読みます。UI も同じひと
 - **Android**（Capacitor）：本棚、続きから読む、LAN 内の SMB 読み込み、パターンロック。
 - **iPadOS**：今後対応。同じ Web UI を再利用します。
 
-フォーマット仕様は [`temp/comic-format-design.md`](temp/comic-format-design.md)、開発計画は [`docs/PLAN.md`](docs/PLAN.md)。
+開発計画は [`docs/PLAN.md`](docs/PLAN.md)、コアライブラリは [`packages/core`](packages/core) にあります。
 
 ## 設計上の判断
 
@@ -335,7 +335,7 @@ npm run release -- 0.4.1 --push      # バージョン更新 → コミット �
 | [jcifs-ng](https://github.com/AgNO3/jcifs-ng) | Android の SMB | LGPL-2.1 |
 | [Electron](https://www.electronjs.org/) / [Capacitor](https://capacitorjs.com/) | デスクトップと Android のシェル | MIT |
 
-MCOMIC 形式そのものは Sumi が定義し、読み書きします。仕様は
-[`temp/comic-format-design.md`](temp/comic-format-design.md) にあります。
+MCOMIC 形式そのものは Sumi が定義し、読み書きします。実装は
+[`packages/core`](packages/core) にあります。
 
 連絡先：[2824016820@qq.com](mailto:2824016820@qq.com)
