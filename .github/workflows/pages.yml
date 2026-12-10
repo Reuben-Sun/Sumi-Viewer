@@ -34,7 +34,11 @@ jobs:
       - name: 组装站点
         run: |
           rm -rf _site && cp -R website _site
-          cp -R docs/posters _site/posters
+          # 注意末尾的 /. ：把 docs/posters 的“内容”放进 _site/posters，
+          # 而不是嵌成 _site/posters/posters
+          mkdir -p _site/posters
+          cp -R docs/posters/. _site/posters/
+          ls _site/posters/zh-Hans | head
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

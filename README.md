@@ -2,30 +2,152 @@
 
 漫画 / PDF 阅读器 + MCOMIC 漫画容器编辑器。
 
-- **Windows 编辑器**（Electron）：Eagle 式资料库（文件留在原处，只建索引）、MCOMIC 编辑（拖拽排序 / 插入 / 删除 / 替换 / 封面 / 元数据 / 撤销重做 / Fast Save / 整理空间）、导入（图片文件夹 / CBZ / PDF，压缩包拖入默认转 MCOMIC）、导出（CBZ / 图片）、阅读器
-- **Android 阅读器**（Capacitor）：书架、继续阅读、MCOMIC / PDF / CBZ 阅读、“用其他应用打开”
-- **iPadOS**（后续）：复用移动端 Web UI，`npx cap add ios` + iOS 版文件插件
+**简体中文** · [English](README.en.md) · [日本語](README.ja.md) · [帮助](https://reuben-sun.github.io/Sumi-Viewer/zh-Hans/help.html) · [隐私说明](https://reuben-sun.github.io/Sumi-Viewer/zh-Hans/privacy.html) · [海报](docs/posters/zh-Hans)
+
+![总览](docs/posters/zh-Hans/01-hero.png)
+
+## 为什么用它
+
+### 一、你的书，还是你的书
+
+多数漫画软件会把你的文件搬进它自己的库、重命名、转码，卸载后一地鸡毛。Sumi 反过来：
+**文件留在原地，只建索引**。你仍然可以用 Finder、资源管理器、任何别的软件打开它们。
+
+标签是唯一会写进文件的东西，而且只在你说「写回文件」时才写——MCOMIC 写进自身的 `meta.tags`
+（快存，只追加），其他格式写到同目录的 `<文件名>.sumi.json`，原文件一个字节都不动。
+换一台电脑、索引丢了，标签还能跟着文件回来。
+
+### 二、快，是因为该预读的都预读了
+
+翻页闪白是最破坏阅读的一件事，根因是「新页还没解码好，旧页已经撤掉」。Sumi 的做法是**预解码双缓冲**：
+下一两页提前解码好，翻页时新旧两页在同一帧替换；跳页时继续显示旧页，等目标页解码完再切。
+结果是常规翻页零延迟、零白帧，拖进度条也不会闪一圈加载动画。
+
+双页对开时不是把两张图并排，而是按版式算好对页、中间留一道极淡的书脊阴影——看起来是一本书摊开，
+不是两个窗口拼在一起。
+
+### 三、编辑不重写整个文件
+
+改一页就重写整本 800 MB，是很常见的做法，也很容易在写一半断电时毁掉文件。Sumi 的保存是**快存**：
+新数据追加到文件尾，`fdatasync`，再写另一侧的头部槽，`fdatasync`。任何一个时刻断电，都能退回到上一完整版本。
+改动攒多了，状态栏会提示「可整理」，点一下才真正重写瘦身。
+
+替换某张图时**页面 ID 保持不变**，所以你的书签、阅读进度、连读位置全都还在。
+
+### 四、不联网，也就没有什么可泄露的
+
+没有服务器、没有账号、没有统计、没有自动更新、没有推送。你的书、标签、评分、进度只在你自己的磁盘上。
+设置里有一份逐条列清「数据存在哪、每条权限干什么用」的隐私说明——按 Apple 的规范写的，可以直接拿去对照。
+
+## 功能
+
+| | |
+|---|---|
+| ![阅读](docs/posters/zh-Hans/02-reader.png) | **阅读**<br>单页 / 双页 / 条漫，自动识别右→左日漫方向，适配宽度或整页。书签与进度按页面 ID 记录，重排或替换图片后依然有效。读到本卷末尾会出现「读完了 · 下一卷」卡片，再翻一次才打开下一本。 |
+| ![资料库](docs/posters/zh-Hans/03-library.png) | **资料库**<br>监视文件夹自动扫描；文件被移动或改名，扫描时按 size + 指纹认回来。系列按卷号聚合，1–5 星评分可筛选排序，标签与备注随手可加。侧栏直接显示每个文件夹里有多少本。 |
+| ![编辑](docs/posters/zh-Hans/04-editor.png) | **编辑 MCOMIC**<br>拖拽排序、插入、替换、删除、设封面、反转页序，全部可撤销。导入即转码：CBZ / PDF / 图片文件夹 → 默认 WebP q92，黑白页在无损与有损之间择小保存。可导出为 CBZ 或图片文件夹。 |
+| ![深色](docs/posters/zh-Hans/05-dark.png) | **深色模式**<br>跟随系统外观，阅读器与资料库一起换，公式、代码、表格同步换色。 |
+
+| | |
+|---|---|
+| ![三语](docs/posters/zh-Hans/06-language.png) | **三语界面**<br>简体中文 / English / 日本語，默认跟随系统语言。界面、菜单栏、帮助页面一起切，选择记在本地。 |
+| ![隐私](docs/posters/zh-Hans/07-privacy.png) | **隐私说明**<br>不联网、数据在本机、每条权限的用途都写清楚。设置 → 关于里一键打开。 |
+
+## 平台
+
+- **桌面**（macOS / Windows，Electron）：资料库、阅读器、MCOMIC 编辑器。Windows 附带资源管理器缩略图 / 预览窗格 / 属性处理器，macOS 附带 Quick Look 缩略图扩展。
+- **Android**（Capacitor）：书架、继续阅读、SMB 局域网读取、手势密码。
+- **iPadOS**：后续，复用同一套 Web UI。
 
 格式规范见 [`temp/comic-format-design.md`](temp/comic-format-design.md)，开发大纲见 [`docs/PLAN.md`](docs/PLAN.md)。
+
+## 设计取舍
+
+几处刻意的决定，能解释这个软件为什么长这样：
+
+| 决定 | 原因 |
+|---|---|
+| 核心库用 TypeScript 而不是 Rust | 三个平台（Electron / Capacitor / CLI）共用同一份读写代码；Rust 只留给必须原生实现的 shell 扩展与 Quick Look |
+| 文件留在原处，只建索引 | 用户的书不该被软件"接管"；换软件、换机器都不需要迁移 |
+| 保存只追加，不重写 | 断电安全 + 保存几乎是瞬时的；代价是文件会变胖，用「整理空间」手动回收 |
+| 替换图片保持页面 ID | 书签与阅读进度是阅读体验的一部分，不该因为一次修图就全丢掉 |
+| 词表放在共享包（`@sumi/i18n`） | 桌面、移动、主进程菜单用同一份文案，同一个词不会在两处译得不一样；测试校验三份字典的键与占位符完全一致 |
+| 不做自动更新 | 自动更新是唯一会主动联网的东西；宁可让用户自己下载 |
+
+更多实现细节（二进制布局、Fast Save 的两阶段提交、Android 的 SAF 随机读、shell 扩展的 COM 注册点）见下方「关键实现说明」。
+
+## 文档与站点
+
+[reuben-sun.github.io/Sumi-Viewer](https://reuben-sun.github.io/Sumi-Viewer/)（GitHub Pages，`website/` 目录）：
+三语的帮助与隐私说明，外加[海报页](https://reuben-sun.github.io/Sumi-Viewer/posters/zh-Hans/)。
+应用里「设置 → 关于」会用系统浏览器打开对应语言的页面，语言跟随界面设置。
+
+## 关键实现说明
+
+| 设计文档 | 实现 |
+|---|---|
+| Rust `mcomic-core` | TypeScript `@sumi/core`，二进制布局逐字节遵循规范（XXH3 用 hash-wasm，zstd 解压 fzstd，压缩用 Node 内置 zstd） |
+| Fast Save §6.3 | 新块追加 → fdatasync → 写入另一 Header 槽 → fdatasync；崩溃 / 撕裂写均回退上一版本（有测试） |
+| 撤销最近保存 §6.4 | `Editor.undoLastSave()` 将上一槽内容以更高 seq 重新提交 |
+| Compact §4.2 | 临时文件 → sync → rename；页面块原样拷贝（不重新编码），相同内容去重 |
+| 封面 §3.7 | 编辑器生成 ≤512px WebP 封面块；黑白页无损与有损择小 |
+| 进度 §8.3 | 以 `page_id` 为键，重排 / 替换后仍指向同一页 |
+| 三语界面 | `@sumi/i18n` 一份词表，桌面 / 移动 / 主进程菜单共用；缺键回退中文，繁体回退英语 |
+| 主题 | 语义令牌（`tokens.css`），浅色 / 深色 / 跟随系统；原生标题栏与菜单栏同步 |
+| Android 读取 | SAF 持久授权引用原文件；随机读走 WebView 拦截路由 `/_sumi/read`（二进制，免 base64） |
+| Android 阅读体验 | 沉浸式全屏 + 常亮；音量键翻页（仅阅读器内占用，由 `MainActivity.dispatchKeyEvent` 转发到 `@sumi/reader` 的 `externalNav` 通道）；顶栏/底条高度用 CSS 变量，舞台按变量让位 |
+| 跳页 / 书签 / 连翻 | `@sumi/reader`：点页码输入（`parsePageInput` 支持 `12`、`12/300`、全角、小数，超范围钳到首尾）；按住左右区域 480ms 后每 320ms 自动翻页，移动或双指即停 |
+| 阅读亮度 | Android `WindowManager.LayoutParams.screenBrightness`（-1 跟随系统，0.05~1 固定），退出阅读器还原 |
+| 标签写回 | MCOMIC 写 `meta.tags`（快存，只追加）；CBZ/PDF 写同目录 `<文件>.sumi.json`（不动原文件）。索引时若库条目丢失，用随行 JSON 把标签找回来 |
+| 压缩包自动转换 | 拖入 / 打开的 `.cbz`、`.zip` 默认按当前编码设置转码写成 `原名.mcomic`，原包不动；多个压缩包各转一本；`Shift` 拖入则跳过转换 |
+| macOS 缩略图 | Swift `QLThumbnailProvider` + Rust 静态库（复用 Windows 扩展的解析器，新增 C ABI）；手写 Info.plist / entitlements，`scripts/build-quicklook.mjs` 一条命令构建签名注册 |
+
+## 后续
+
+- iPadOS 文件插件 + Quick Look 扩展（复用本仓库解析逻辑）
+- 口令加密（AEAD）、Trailer（SHA-256）、ThumbnailCache 块
+- Android `DocumentsProvider`
+- 应用内自动更新（可选，默认关闭）
+
+## 海报
+
+七张 2880×1800 的介绍图，三语各一套，放在 [`docs/posters/`](docs/posters)。
+
+```bash
+node scripts/posters/make-demo-books.mjs   # 从原始插画打演示书库
+node scripts/posters/capture-shots.mjs     # 用真实应用截各语言的窗口图
+node scripts/posters/render-posters.mjs    # 渲染海报
+```
+
+文案在 `scripts/posters/src/strings.js`，版式在 `scripts/posters/src/*.html`。截图是中间产物（89 MB），已 gitignore。
+
+---
+
+# 开发与构建
+
+以下内容面向要改这个仓库的人。只想用的话，去 [Releases](https://github.com/Reuben-Sun/Sumi-Viewer/releases) 下载安装包即可。
 
 ## 仓库结构
 
 ```
-packages/core     @sumi/core    MCOMIC v1 读写（纯 TS，三端共用）：双头部槽、XXH3 校验、Fast Save、Compact、撤销、CBZ 读写、自然排序
-packages/reader   @sumi/reader  共享阅读器 React 组件：单页 / 双页 / 条漫、RTL、缩放、手势、预取 LRU；MCOMIC / PDF(pdf.js) / CBZ 数据源
-packages/cli      @sumi/cli     mcomic 命令行（info / verify / pack / unpack / compact / edit）
-packages/shell-ext   Rust COM DLL：Windows 缩略图 / 预览窗格 / 属性处理器
-apps/desktop      Electron 桌面端（Windows 为主，macOS 可构建）
-apps/mobile       Capacitor 移动端（Android；iOS 预留）
+packages/core       @sumi/core     MCOMIC v1 读写（纯 TS，三端共用）：双头部槽、XXH3 校验、Fast Save、Compact、撤销、CBZ 读写、自然排序
+packages/reader     @sumi/reader   共享阅读器 React 组件：单页 / 双页 / 条漫、RTL、缩放、手势、预取 LRU；MCOMIC / PDF(pdf.js) / CBZ 数据源
+packages/i18n       @sumi/i18n     三语文案与查词（桌面、移动、主进程菜单共用同一份词表）
+packages/cli        @sumi/cli      mcomic 命令行（info / verify / pack / unpack / compact / edit）
+packages/shell-ext  Rust COM DLL：Windows 缩略图 / 预览窗格 / 属性处理器 + macOS Quick Look 的 C ABI
+apps/desktop        Electron 桌面端
+apps/mobile         Capacitor 移动端（Android；iOS 预留）
+website             GitHub Pages：三语帮助与隐私页、海报页
+scripts/posters     海报的截图与渲染脚本
 ```
 
-## 开发
+## 开发环境
 
 需要 Node 22.12+（推荐 24）。
 
 ```bash
 npm install
-npm test                 # core 单元测试
+npm test                 # 单元测试
 npm run typecheck
 
 npm run dev:desktop      # Electron + Vite 热更新
@@ -34,15 +156,44 @@ npm run build:cli && npm run cli -- info some.mcomic
 npm run dev:mobile       # 浏览器中调试移动端 UI（Web 回落文件访问）
 ```
 
-## 打包
+端到端测试会用真实应用跑一遍（需先构建）：
 
-### Windows
+```bash
+npm run e2e              # 16 个套件：资料库、导入、写回、评分、三语、菜单、站点、阅读器边界、主题截图、视觉审计
+```
+
+## 构建 macOS 安装包
+
+```bash
+npm run package:mac                  # → apps/desktop/release/SumiViewer-<ver>-mac-<arch>.dmg
+npm run package:mac -- --arch arm64 # 只打一个架构
+```
+
+流程：构建 → electron-builder 出 `.app` → 构建并嵌入 Quick Look 扩展（Rust 静态库 + Swift，通用二进制）→ 重新签名 → 打 DMG → 挂载逐项校验（架构、扩展、签名、不含 Windows DLL、UTI 声明）。
+
+签名默认 ad-hoc（本机可用，发给别人会被 Gatekeeper 拦）。要正式分发：
+
+```bash
+# 1) 公证凭据一次性存进钥匙串（应用专用密码，不是 Apple ID 密码）
+xcrun notarytool store-credentials sumi \
+  --apple-id you@example.com --team-id TEAMID --password <app-specific-password>
+
+# 2) 用同一身份签主包与扩展
+export CSC_NAME="Developer ID Application: 你的名字 (TEAMID)"
+
+# 3) 打 DMG → 提交公证 → 装订票据
+npm run package:mac -- --identity "$CSC_NAME" --notarize --notary-profile sumi
+```
+
+`--notarize` 会先检查身份：没有 Developer ID 证书时立即退出，不会白打一遍包。
+
+## 构建 Windows 安装包
 
 ```bash
 npm run dist:win         # → apps/desktop/release/SumiViewer-Setup-<ver>-<arch>.exe
 ```
 
-安装器会注册 `.mcomic`（ProgID `MComic.Document`）、`.cbz`、`.pdf` 文件关联，以及 Windows 系统集成（见下节）。
+安装器会注册 `.mcomic`（ProgID `MComic.Document`）、`.cbz`、`.pdf` 文件关联，以及系统集成（见下节）。
 生产环境请配置 EV 代码签名（`CSC_LINK` / `CSC_KEY_PASSWORD`）。在 macOS 上交叉构建安装器需先 `softwareupdate --install-rosetta`（makensis 为 x86 工具）。
 
 ### Windows 系统集成（缩略图 / 预览窗格 / 属性）
@@ -57,8 +208,6 @@ npm run dist:win         # → apps/desktop/release/SumiViewer-Setup-<ver>-<arch
 
 实现要点：同时支持 `IInitializeWithStream`（网盘占位文件）与 `IInitializeWithFile`；缩略图只读头部 + 封面块，封面损坏回落页 0，再失败返回 `E_FAIL` 让 Explorer 用默认图标；加密文件直接回落默认图标；无全局可变业务状态，可被 `dllhost.exe` 多线程并发调用。
 
-构建与验证：
-
 ```bash
 rustup target add x86_64-pc-windows-gnullvm aarch64-pc-windows-gnullvm
 node scripts/build-shell-ext.mjs --both   # → apps/desktop/shell-ext/*.dll
@@ -67,7 +216,7 @@ cd packages/shell-ext/crate && cargo test  # 解析器测试（读取 TS 核心�
 
 安装后用「设置 → Windows 系统集成」可启用/停用与自检；安装器默认已按当前用户注册（HKCU，无需管理员）。
 
-### Android
+## 构建 Android 安装包
 
 需要 JDK 21 与 Android SDK（platform 37、build-tools）。
 
@@ -107,94 +256,18 @@ printf 'storeFile=sumi-release.jks\nstorePassword=***\nkeyAlias=sumi\nkeyPasswor
 没有 `keystore.properties` 时 release 任务照常编译（不签名），日常 `assembleDebug` 不受影响。
 R8 会保留 Capacitor 插件（`proguard-rules.pro` 里按注解保留），已在真机验证过 release 包的 SAF 导入与大文件随机读。
 
-发布版请在 `apps/mobile/android/app/build.gradle` 配置 `signingConfigs`，然后 `npm run android:release -w @sumi/mobile`。
-### macOS 缩略图（Quick Look 扩展）
-
-Finder 里的封面缩略图由 `apps/desktop/macos/quicklook/SumiThumbnailProvider.swift` 提供，
-解析直接复用 `packages/shell-ext` 的 Rust 解析器（和 Windows Shell 扩展同一份代码，
-新增 C ABI：`packages/shell-ext/src/ffi.rs`）。
-
-不需要 Xcode 工程，一条命令构建 + 注册 + 自检：
-
-```bash
-npm run build:quicklook -- --register --test /path/to/book.mcomic
-# → apps/desktop/release/quicklook/SumiThumbnail.appex（ad-hoc 签名）
-# → 宿主 apps/desktop/release/quicklook/Sumi Viewer.app（含 com.sumi.mcomic 的 UTI 声明）
-# → thumbnail.png：QLThumbnailGenerator 实际生成的图（和 Finder 图标视图同一条链路）
-```
-
-`qlmanage -t` 对"只有缩略图扩展、没有预览扩展"的类型会一直等（扩展进程都不会启动），
-所以自检走 `QLThumbnailGenerator`；用它生成的 PNG 就是对 Finder 显示的缩略图。
-
-把扩展装进真正的 app：
-
-```bash
-npm run dist:mac
-npm run build:quicklook -- --embed "apps/desktop/release/mac/Sumi Viewer.app"
-```
-
-注意：
-
-- 本地是 ad-hoc 签名（`codesign --sign -`），够开发用；分发必须 Developer ID + 公证，
-  否则新系统会拒绝加载扩展。
-- 宿主 app 的 `Info.plist` 必须声明 `UTExportedTypeDeclarations`（`com.sumi.mcomic`），
-  否则 `.mcomic` 只是动态 UTI，QuickLook 根本不会想到我们；这一步 electron-builder 已在
-  `electron-builder.yml` 的 `mac.extendInfo` 里配好。
-- 扩展是沙箱的（`com.apple.security.app-sandbox`），只能读系统交给它的那个文件。
-- 换过扩展二进制后要重启 `quicklookd`，脚本在 `--register` 里已经做了。
-
-#### 签名：ad-hoc / Apple Development / Developer ID
-
-| 身份 | 能做什么 | 怎么来 |
-|---|---|---|
-| `-`（ad-hoc，默认） | 本机能用；发给别人 Gatekeeper 直接拦，扩展也可能不加载 | 无需配置 |
-| `Apple Development` | 本机开发更"正式"（钥匙串里有私钥就能签），仍**不能分发**，证书一年过期 | Xcode 登录 Apple ID 后自动生成（免费账号即可） |
-| `Developer ID Application` | 可分发 + 可公证，用户装完不再需要"右键 → 打开" | **需要付费 Apple Developer Program**，在 Xcode → Settings → Accounts → Manage Certificates → `+` → Developer ID Application |
-
-先看本机有什么：
-
-```bash
-security find-identity -v -p codesigning
-# 1) ... "Apple Development: 你的名字 (TEAMID)"   ← 只有这个就配不出 Developer ID
-```
-
-用现成身份签扩展 + 打 DMG：
-
-```bash
-export ID="Apple Development: 你的名字 (TEAMID)"        # 或 Developer ID Application: ...
-npm run package:mac -- --arch arm64 --identity "$ID"
-```
-
-要正式分发（Developer ID + 公证）：
-
-```bash
-# 1) 公证凭据一次性存进钥匙串（应用专用密码，不是 Apple ID 密码）
-xcrun notarytool store-credentials sumi \
-  --apple-id you@example.com --team-id TEAMID --password <app-specific-password>
-
-# 2) 让 electron-builder 用同一身份签主包与 Electron 框架（它会带 JIT 等 entitlements）
-export CSC_NAME="Developer ID Application: 你的名字 (TEAMID)"
-
-# 3) 打 DMG → 提交公证 → 装订票据
-npm run package:mac -- --identity "$CSC_NAME" --notarize --notary-profile sumi
-```
-
-`--notarize` 会先检查身份：没有 Developer ID 证书时立即退出，不会白打一遍包。
-CI 想启用同样需要：证书导出成 `.p12` 存 `CSC_LINK`（base64）或 `CSC_NAME` + 证书导入步骤，
-外加公证凭据（`NOTARY_PROFILE` 指向预先存好的钥匙串 profile，或 App Store Connect API Key）。
-
 ## 发版
 
-推送 `v*` tag 后，GitHub Actions（`.github/workflows/release.yml`）会自动构建并发布到 Release，不用再手动上传：
+推送 `v*` tag 后，GitHub Actions（`.github/workflows/release.yml`）会自动构建并发布到 Release：
 
 ```bash
-npm run release -- 0.2.0 --push      # 改版本号 → 提交 → 打 tag → 推送
+npm run release -- 0.4.1 --push      # 改版本号 → 提交 → 打 tag → 推送
 ```
 
-- `scripts/release.mjs` 会同时改 `package.json`、`apps/desktop`、`apps/mobile`、`package-lock.json` 与安卓的 `versionName` / `versionCode`（自动 +1）。要求工作区干净、在 `main`、不落后远端。不加 `--push` 时只在本地提交和打 tag，方便先检查。
+- `scripts/release.mjs` 会同时改所有工作区包的 `package.json`、`package-lock.json`、Rust `Cargo.toml` / `Cargo.lock` 与安卓的 `versionName` / `versionCode`（自动 +1）。要求工作区干净、在 `main`、不落后远端。不加 `--push` 时只在本地提交和打 tag，方便先检查。
 - 产物：macOS arm64 / x64 两个 DMG（含 Quick Look 扩展）、Windows x64 / arm64 两个安装包（含缩略图扩展）、配置了签名时的 Android APK，以及 `SHA256SUMS.txt`。更新记录按上一个 tag 之后的提交自动生成。
-- 版本号带 `-`（如 `0.2.0-beta.1`）会发成预发布。
-- 发版前想先验证：Actions → release → Run workflow，默认只构建不发布。
+- 版本号带 `-`（如 `0.5.0-beta.1`）会发成预发布。
+- 发版前想先验证：Actions → release → Run workflow，把 `publish` 设为 false 只构建不发布。
 - 整条流程约 10 分钟，Windows 最慢。
 
 **Android 签名**：CI 只有在仓库配置了下面 4 个 Secrets（Settings → Secrets and variables → Actions）时才会出签名版 APK 并发布；没配置时只构建调试版存档，不发布——CI 的调试签名每次都不同，用户装了之后无法覆盖升级。
@@ -208,29 +281,9 @@ npm run release -- 0.2.0 --push      # 改版本号 → 提交 → 打 tag → �
 
 必须用和本地 `keystore.properties` 相同的那个 keystore，否则已经装了旧版的用户无法升级。
 
-本机打 macOS 包：`npm run package:mac`（与 CI 同一个脚本，产物在 `apps/desktop/release/`）。
+## 许可
 
-## 关键实现说明
+MCOMIC 由 Sumi 读写；PDF 走 [pdf.js](https://mozilla.github.io/pdf.js/)（Apache-2.0）；
+Android 的 SMB 支持基于 [jcifs-ng](https://github.com/AgNO3/jcifs-ng)（LGPL-2.1）。
 
-| 设计文档 | 实现 |
-|---|---|
-| Rust `mcomic-core` | TypeScript `@sumi/core`，二进制布局逐字节遵循规范（XXH3 用 hash-wasm，zstd 解压 fzstd，压缩用 Node 内置 zstd） |
-| Fast Save §6.3 | 新块追加 → fdatasync → 写入另一 Header 槽 → fdatasync；崩溃 / 撕裂写均回退上一版本（有测试） |
-| 撤销最近保存 §6.4 | `Editor.undoLastSave()` 将上一槽内容以更高 seq 重新提交 |
-| Compact §4.2 | 临时文件 → sync → rename；页面块原样拷贝（不重新编码），相同内容去重 |
-| 封面 §3.7 | 编辑器生成 ≤512px WebP 封面块；黑白页无损与有损择小 |
-| 进度 §8.3 | 以 `page_id` 为键，重排 / 替换后仍指向同一页 |
-| Android 读取 | SAF 持久授权引用原文件；随机读走 WebView 拦截路由 `/_sumi/read`（二进制，免 base64） |
-| Android 阅读体验 | 沉浸式全屏 + 常亮；音量键翻页（仅阅读器内占用，由 `MainActivity.dispatchKeyEvent` 转发到 `@sumi/reader` 的 `externalNav` 通道）；顶栏/底条高度用 CSS 变量，舞台按变量让位，UI 显示时不遮画面 |
-| 跳页 / 书签 / 连翻 | `@sumi/reader`：点页码输入（`parsePageInput` 支持 `12`、`12/300`、全角、小数，超范围钳到首尾）；书签以 `page_id` 为键（重排后仍指向同一页），面板可跳转/删除；按住左右区域 480ms 后每 320ms 自动翻页，移动或双指即停 |
-| 阅读亮度 | Android `WindowManager.LayoutParams.screenBrightness`（-1 跟随系统，0.05~1 固定），退出阅读器还原；UI 百分比下限 10% 防止拖到全黑 |
-| 导入文件夹 | SAF `ACTION_OPEN_DOCUMENT_TREE` + `DocumentsContract` 递归扫描（深度 3），绕开 vivo 等选择器不列未知扩展名（`.mcomic`）的问题，也支持一次导入整个合集 |
-| 标签写回 | 「写回文件」：MCOMIC 写 `meta.tags`（快存，只追加）；CBZ/PDF 写同目录 `<文件>.sumi.json`（不动原文件）。索引时若库条目丢失，用随行 JSON 把标签找回来 |
-| macOS 缩略图 | Swift `QLThumbnailProvider`（`apps/desktop/macos/quicklook/`）+ Rust 静态库（`packages/shell-ext` 的 `mcomic_cover_bytes`）；手写 Info.plist / entitlements，`scripts/build-quicklook.mjs` 一条命令构建签名注册；`--identity` 可换 Apple Development / Developer ID，真身份自动带 hardened runtime + 时间戳 |
-| 压缩包自动转换 | 拖入 / 打开的 `.cbz`、`.zip` 默认按当前编码设置转码（默认 WebP q92，黑白与无损择小）写成 `原名.mcomic`，原包不动；多个压缩包各转一本；`Shift` 拖入则跳过转换，直接当书入库 |
-
-## 后续
-
-- iPadOS 文件插件 + Quick Look 扩展（macOS 侧同构实现，复用本仓库解析逻辑）
-- 口令加密（AEAD）、Trailer（SHA-256）、ThumbnailCache 块
-- Android `DocumentsProvider`
+联系方式：[2824016820@qq.com](mailto:2824016820@qq.com)
