@@ -1,8 +1,8 @@
-# Sumi Viewer 墨
+# Sumi Viewer
 
 A comic / PDF reader and MCOMIC container editor.
 
-[简体中文](README.md) · **English** · [日本語](README.ja.md) · [Help](https://reuben-sun.github.io/Sumi-Viewer/en/help.html) · [Privacy](https://reuben-sun.github.io/Sumi-Viewer/en/privacy.html) · [Posters](docs/posters/en)
+[简体中文](README.md) · **English** · [日本語](README.ja.md) · [Help](https://reuben-sun.github.io/Sumi-Viewer/en/help.html) · [Privacy](https://reuben-sun.github.io/Sumi-Viewer/en/privacy.html) · [Posters](docs/posters/en) · [MIT License](LICENSE)
 
 [![Overview](docs/posters/thumb/en/01-hero.webp)](docs/posters/en/01-hero.png)
 
@@ -323,7 +323,18 @@ cannot upgrade.
 
 ## License
 
-MCOMIC is read and written by Sumi; PDF rendering uses [pdf.js](https://mozilla.github.io/pdf.js/) (Apache-2.0);
-SMB support on Android builds on [jcifs-ng](https://github.com/AgNO3/jcifs-ng) (LGPL-2.1).
+Released under the [MIT License](LICENSE): use it, modify it, redistribute it, commercially too — keep the
+copyright notice and you are done.
+
+Third-party components keep their own licences:
+
+| Component | Role | Licence |
+|---|---|---|
+| [pdf.js](https://mozilla.github.io/pdf.js/) | PDF rendering | Apache-2.0 |
+| [jcifs-ng](https://github.com/AgNO3/jcifs-ng) | SMB on Android | LGPL-2.1 |
+| [Electron](https://www.electronjs.org/) / [Capacitor](https://capacitorjs.com/) | Desktop and Android shell | MIT |
+
+The MCOMIC format itself is defined and read/written by Sumi; the spec lives in
+[`temp/comic-format-design.md`](temp/comic-format-design.md).
 
 Contact: [2824016820@qq.com](mailto:2824016820@qq.com)

@@ -1,8 +1,8 @@
-# Sumi Viewer 墨
+# Sumi Viewer
 
 漫画 / PDF 阅读器 + MCOMIC 漫画容器编辑器。
 
-**简体中文** · [English](README.en.md) · [日本語](README.ja.md) · [帮助](https://reuben-sun.github.io/Sumi-Viewer/zh-Hans/help.html) · [隐私说明](https://reuben-sun.github.io/Sumi-Viewer/zh-Hans/privacy.html) · [海报](docs/posters/zh-Hans)
+**简体中文** · [English](README.en.md) · [日本語](README.ja.md) · [帮助](https://reuben-sun.github.io/Sumi-Viewer/zh-Hans/help.html) · [隐私说明](https://reuben-sun.github.io/Sumi-Viewer/zh-Hans/privacy.html) · [海报](docs/posters/zh-Hans) · [MIT 许可](LICENSE)
 
 [![总览](docs/posters/thumb/zh-Hans/01-hero.webp)](docs/posters/zh-Hans/01-hero.png)
 
@@ -293,7 +293,16 @@ npm run release -- 0.4.1 --push      # 改版本号 → 提交 → 打 tag → �
 
 ## 许可
 
-MCOMIC 由 Sumi 读写；PDF 走 [pdf.js](https://mozilla.github.io/pdf.js/)（Apache-2.0）；
-Android 的 SMB 支持基于 [jcifs-ng](https://github.com/AgNO3/jcifs-ng)（LGPL-2.1）。
+本项目以 [MIT 许可](LICENSE) 发布：可以自由使用、修改、分发，包括商用，保留版权声明即可。
+
+第三方组件（各自的许可）：
+
+| 组件 | 用途 | 许可 |
+|---|---|---|
+| [pdf.js](https://mozilla.github.io/pdf.js/) | PDF 渲染 | Apache-2.0 |
+| [jcifs-ng](https://github.com/AgNO3/jcifs-ng) | Android 的 SMB | LGPL-2.1 |
+| [Electron](https://www.electronjs.org/) / [Capacitor](https://capacitorjs.com/) | 桌面与安卓外壳 | MIT |
+
+MCOMIC 格式本身由 Sumi 定义与读写，规范见 [`temp/comic-format-design.md`](temp/comic-format-design.md)。
 
 联系方式：[2824016820@qq.com](mailto:2824016820@qq.com)
