@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'electron';
 import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile, type FileHandle } from 'node:fs/promises';
 import { existsSync, statSync } from 'node:fs';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
@@ -12,6 +12,7 @@ import {
   shellExtDllPath,
   unregisterShellExt,
 } from './shellext';
+import { buildMenu, setMenuLang } from './menu';
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 const BOOK_EXTS = new Set(['.mcomic', '.pdf', '.cbz', '.zip', '.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif', '.bmp']);
@@ -298,6 +299,8 @@ function registerIpc() {
     win?.close();
   });
   ipcMain.handle('win:title', (_e, t: string) => win?.setTitle(t));
+  // 渲染层的界面语言变了：菜单跟着换（菜单语言与界面一致，而不是跟系统）
+  ipcMain.handle('menu:lang', (_e, lang: string) => setMenuLang(lang));
 }
 
 app.whenReady().then(() => {
@@ -316,7 +319,8 @@ app.whenReady().then(() => {
       return new Response(res.body, { status: res.status, headers });
     });
   });
-  if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
+  // macOS 顶部菜单栏（关于 / 偏好设置 / 帮助 / 隐私…）；Windows 隐藏菜单栏，但快捷键仍可用
+  buildMenu();
   registerIpc();
   createWindow();
   app.on('activate', () => {

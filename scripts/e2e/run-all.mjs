@@ -13,6 +13,7 @@ const suites = [
   'desktop-i18n',
   'mobile-i18n',
   'desktop-about',
+  'desktop-menu',
   'site-pages',
   'reader-edges',
   'quality-check',

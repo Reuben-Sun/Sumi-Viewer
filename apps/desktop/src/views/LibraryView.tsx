@@ -14,6 +14,7 @@ import { ShellExtPanel } from './ShellExtPanel';
 import { useTheme, theme, type ThemeMode } from '../lib/theme';
 import { i18n, LANGS, LANG_NAMES, useT } from '../lib/i18n';
 import { HELP_EMAIL, helpUrl, mailtoUrl, privacyUrl, REPO_URL } from '../lib/site';
+import { menuCommands } from '../lib/menuCommands';
 import {
   loadCollapsed,
   sameFilter,
@@ -309,6 +310,20 @@ export function LibraryView() {
    * 在"全部/标签/系列"等页面里则沿用旧行为（放在源文件旁边）。
    */
   const outputDir = filter.k === 'folder' ? filter.v : undefined;
+
+  // 顶部菜单（文件 / 偏好设置…）发来的命令
+  useEffect(
+    () =>
+      menuCommands.subscribe((cmd) => {
+        if (cmd === 'preferences') setShowSettings(true);
+        else if (cmd === 'open') void openFiles();
+        else if (cmd === 'new-comic') void importDir();
+        else if (cmd === 'add-folder') void addFolder();
+      }),
+    // 这些函数每次渲染都是新的闭包，命令很少触发，重新订阅的代价可以忽略
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [filter, query],
+  );
 
   /** 在这个文件夹里导入：选文件 → 转换产物直接落到该文件夹 */
   const importIntoFolder = async (dir: string) => {

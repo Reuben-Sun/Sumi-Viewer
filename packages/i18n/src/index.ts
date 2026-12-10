@@ -3,6 +3,7 @@
  * 但用的是同一份 `messages`，保证两端同一句话译得一致。
  */
 export * from './core';
+export * from './site';
 export { zhHans } from './messages/zh-Hans';
 export { en } from './messages/en';
 export { ja } from './messages/ja';

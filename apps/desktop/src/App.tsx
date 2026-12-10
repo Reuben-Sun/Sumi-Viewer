@@ -12,7 +12,8 @@ import { basename, bookKindOfPath, fmtBytes, joinPath, stem } from './lib/util';
 import { reserveUnique } from './lib/naming';
 import { concurrencyCap, initialConcurrency, runAdaptive } from './lib/parallel';
 import { encoderParallelism } from './lib/encode';
-import { t as tr } from './lib/i18n';
+import { i18n, t as tr } from './lib/i18n';
+import { menuCommands } from './lib/menuCommands';
 import { LibraryView } from './views/LibraryView';
 import { ReaderView } from './views/ReaderView';
 import { EditorView } from './views/EditorView';
@@ -377,6 +378,28 @@ export function App() {
   }, []);
 
   useEffect(() => sumi.app.onOpenFiles((f) => void openPaths(f)), [openPaths]);
+
+  // 菜单语言跟界面语言走：初始一次，之后每次切换再同步
+  useEffect(() => {
+    void sumi.menu.setLang(i18n.lang);
+    return i18n.subscribe(() => void sumi.menu.setLang(i18n.lang));
+  }, []);
+
+  // 菜单命令：先回到资料库（编辑器未保存会照常询问），再把命令交给 LibraryView
+  useEffect(
+    () =>
+      sumi.menu.onCommand((cmd) => {
+        void (async () => {
+          if (route.view !== 'library') {
+            if (!(await leaveEditor())) return;
+            await closeEditor();
+            setRoute({ view: 'library' });
+          }
+          menuCommands.dispatch(cmd);
+        })();
+      }),
+    [route.view, leaveEditor, closeEditor],
+  );
   useEffect(
     () =>
       sumi.app.onCloseRequest(async () => {

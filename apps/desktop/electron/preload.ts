@@ -64,6 +64,18 @@ const api = {
     confirmClose: () => ipcRenderer.send('app:close-confirmed'),
     setTitle: (t: string) => inv('win:title', t),
   },
+  menu: {
+    /** 界面语言变化时通知主进程重建菜单 */
+    setLang: (lang: string) => inv('menu:lang', lang),
+    /** 菜单项：偏好设置 / 打开 / 新建 / 添加文件夹 */
+    onCommand: (cb: (cmd: 'preferences' | 'open' | 'new-comic' | 'add-folder') => void) => {
+      const h = (_: unknown, cmd: 'preferences' | 'open' | 'new-comic' | 'add-folder') => cb(cmd);
+      ipcRenderer.on('menu:command', h);
+      return () => {
+        ipcRenderer.off('menu:command', h);
+      };
+    },
+  },
   shellExt: {
     status: () => inv('shellext:status') as Promise<{ platform: string; dll: string | null; registered: boolean }>,
     register: () => inv('shellext:register') as Promise<{ ok: boolean; message: string }>,

@@ -15,7 +15,7 @@
  *   node scripts/build-quicklook.mjs --test <file.mcomic>          # 用 qlmanage 生成缩略图验证
  */
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, rmSync, writeFileSync, existsSync, chmodSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, chmodSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -128,6 +128,9 @@ function buildExtension(rustLibs) {
 }
 
 // ── 3) Info.plist / entitlements / 签名 ────────────────────────
+// 扩展与宿主 App 的版本号必须跟应用一致：Finder 的「显示简介」读的是这里的值，
+// 写死会在发版后仍显示旧版本。
+const APP_VERSION = JSON.parse(readFileSync(join(root, 'apps/desktop/package.json'), 'utf8')).version;
 function writeManifests(appex) {
   writeFileSync(
     join(appex, 'Contents/Info.plist'),
@@ -142,8 +145,8 @@ function writeManifests(appex) {
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleName</key><string>SumiThumbnail</string>
   <key>CFBundlePackageType</key><string>XPC!</string>
-  <key>CFBundleShortVersionString</key><string>0.1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>${APP_VERSION}</string>
+  <key>CFBundleVersion</key><string>${APP_VERSION}</string>
   <key>LSMinimumSystemVersion</key><string>${MIN_MACOS}</string>
   <key>NSExtension</key>
   <dict>
@@ -204,8 +207,8 @@ function buildHostApp(appex) {
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleName</key><string>Sumi Viewer</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>${APP_VERSION}</string>
+  <key>CFBundleVersion</key><string>${APP_VERSION}</string>
   <key>LSMinimumSystemVersion</key><string>${MIN_MACOS}</string>
   <key>LSUIElement</key><true/>
   <key>UTExportedTypeDeclarations</key>
