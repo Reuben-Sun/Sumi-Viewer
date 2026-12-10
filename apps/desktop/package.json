@@ -1,7 +1,7 @@
 {
   "name": "@sumi/desktop",
   "productName": "Sumi Viewer",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "private": true,
   "description": "Sumi Viewer — 漫画 / PDF 阅读器与 MCOMIC 编辑器",
   "author": "Sumi",
