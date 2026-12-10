@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { App as CapApp } from '@capacitor/app';
 import { brightnessToPercent, percentToBrightness, MIN_BRIGHTNESS_PERCENT } from './brightness';
 import { errText } from './err';
+import { i18n, LANGS, LANG_NAMES, useT, type MessageKey } from './i18n';
 import { files } from './platform';
 import { mobileLibrary, useMobileLibrary, type SortKey } from './library';
 import { smbProfiles } from './smbStore';
@@ -31,25 +32,25 @@ function useAppInfo(): Info {
   return info;
 }
 
-const MODE_LABEL: Record<string, string> = { auto: '自动', single: '单页', double: '双页', scroll: '条漫' };
-const SORT_LABEL: Record<SortKey, string> = { recent: '最近', added: '添加', title: '标题' };
+const MODE_KEY = { auto: 'reader.auto', single: 'reader.single', double: 'reader.double', scroll: 'reader.scroll' } as const;
+const SORT_KEY = { recent: 'm.sortRecent', added: 'm.sortAdded', title: 'lib.sortTitle' } as const;
 
 type Page = 'root' | 'appearance' | 'reading' | 'privacy' | 'library' | 'storage' | 'about';
 
-const TITLES: Record<Page, string> = {
-  root: '设置',
-  appearance: '外观',
-  reading: '阅读',
-  privacy: '隐私',
-  library: '资料库',
-  storage: '存储占用',
-  about: '关于',
+const TITLES: Record<Page, MessageKey> = {
+  root: 'set.title',
+  appearance: 'set.appearance',
+  reading: 'set.reading',
+  privacy: 'set.privacy',
+  library: 'set.librarySection',
+  storage: 'set.storage',
+  about: 'set.about',
 };
 
-const THEME_LABEL: Record<ThemePref, { title: string; sub: string }> = {
-  system: { title: '跟随系统', sub: '系统换深色就跟着换' },
-  light: { title: '浅色', sub: '白底，白天用' },
-  dark: { title: '深色', sub: '黑底，夜里不刺眼' },
+const THEME_LABEL: Record<ThemePref, { title: MessageKey; sub: MessageKey }> = {
+  system: { title: 'set.themeSystem', sub: 'set.themeSystemSub' },
+  light: { title: 'set.themeLight', sub: 'set.themeLightSub' },
+  dark: { title: 'set.themeDark', sub: 'set.themeDarkSub' },
 };
 
 function Chevron() {
@@ -61,8 +62,9 @@ function Chevron() {
 }
 
 function Back({ onClick }: { onClick: () => void }) {
+  const { t } = useT();
   return (
-    <button className="m-icon m-back" aria-label="返回" onClick={onClick}>
+    <button className="m-icon m-back" aria-label={t('common.back')} onClick={onClick}>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M15 5l-7 7 7 7" />
       </svg>
@@ -121,6 +123,7 @@ export function SettingsView({
   /** 系统返回键：App 递增这个数，二级页就返回上一级，根页才关闭 */
   backSignal: number;
 }) {
+  const { t } = useT();
   const lib = useMobileLibrary();
   const lock = useLock();
   const info = useAppInfo();
@@ -138,7 +141,7 @@ export function SettingsView({
       const native = await files.localUsage().catch(() => undefined);
       setUsage(await measureUsage(native));
     } catch (e) {
-      onChanged(`统计失败：${errText(e)}`);
+      onChanged(t('m.usageFailed', { error: errText(e) }));
     }
   }, [onChanged]);
 
@@ -168,27 +171,29 @@ export function SettingsView({
     mobileLibrary.saveSettings({ readerSettings: { ...lib.readerSettings, mode } });
 
   const cleanThumbs = async () => {
-    setBusy('清理中…');
+    setBusy(t('m.cleaning'));
     try {
       const freed = await clearThumbs();
-      onChanged(freed.count ? `已清理 ${freed.count} 张封面，释放 ${fmtBytes(freed.bytes)}` : '没有缓存可清理');
+      onChanged(
+        freed.count ? t('m.coversCleaned', { n: freed.count, size: fmtBytes(freed.bytes) }) : t('m.noCoversToClean'),
+      );
       await refresh();
     } catch (e) {
-      onChanged(`清理失败：${errText(e)}`);
+      onChanged(t('m.cleanFailed', { error: errText(e) }));
     } finally {
       setBusy(null);
     }
   };
 
   const prune = async () => {
-    setBusy('清理中…');
+    setBusy(t('m.cleaning'));
     try {
       const keep = lib.items.filter((i) => i.ref.uri.startsWith('file://')).map((i) => i.ref.uri);
       const r = await files.pruneCopies(keep);
-      onChanged(r.count ? `清掉 ${r.count} 份无用拷贝，释放 ${fmtBytes(r.bytes)}` : '没有无用拷贝');
+      onChanged(r.count ? t('m.copiesCleaned', { n: r.count, size: fmtBytes(r.bytes) }) : t('m.noCopies'));
       await refresh();
     } catch (e) {
-      onChanged(`清理失败：${errText(e)}`);
+      onChanged(t('m.cleanFailed', { error: errText(e) }));
     } finally {
       setBusy(null);
     }
@@ -196,7 +201,7 @@ export function SettingsView({
 
   const persist = async () => {
     const ok = await requestPersist();
-    onChanged(ok ? '已申请持久化存储' : '系统没有授予持久化（空间紧张时可能被清理）');
+    onChanged(ok ? t('m.persisted') : t('m.persistDenied'));
     await refresh();
   };
 
@@ -204,17 +209,19 @@ export function SettingsView({
     await smbProfiles.remove(id);
     files.smbSyncProfiles(smbProfiles.get());
     setProfiles(smbProfiles.get());
-    onChanged('已删除该服务器配置');
+    onChanged(t('m.smbRemoved'));
   };
 
   const readCount = lib.items.filter((i) => i.progress).length;
-  const localNote = usage?.local.count ? `${usage.local.count} 本 · ${fmtBytes(usage.local.bytes)}` : undefined;
+  const localNote = usage?.local.count
+    ? `${t('lib.bookCount', { n: usage.local.count })} · ${fmtBytes(usage.local.bytes)}`
+    : undefined;
 
   return (
     <div className="m-settings">
       <header className="m-header m-set-header">
         {page === 'root' ? (
-          <button className="m-icon m-back" aria-label="返回书架" onClick={onClose}>
+          <button className="m-icon m-back" aria-label={t('m.backToShelf')} onClick={onClose}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M15 5l-7 7 7 7" />
             </svg>
@@ -222,47 +229,57 @@ export function SettingsView({
         ) : (
           <Back onClick={() => setPage('root')} />
         )}
-        <div className="m-brand m-set-title">{TITLES[page]}</div>
+        <div className="m-brand m-set-title">{t(TITLES[page])}</div>
       </header>
 
       <div className="m-main m-set-main">
         {page === 'root' && (
           <>
-            <div className="m-set-section">偏好</div>
+            <div className="m-set-section">{t('m.prefSection')}</div>
             <Card>
               <LinkRow
-                title="外观"
-                sub="深浅色主题"
-                value={THEME_LABEL[lib.theme].title}
+                title={t('set.appearance')}
+                sub={t('m.appearanceSub')}
+                value={t(THEME_LABEL[lib.theme].title)}
                 onClick={go('appearance')}
               />
               <LinkRow
-                title="阅读"
-                sub="亮度、翻页方式、按键"
-                value={MODE_LABEL[lib.readerSettings.mode ?? 'auto']}
+                title={t('set.reading')}
+                sub={t('m.readingSub')}
+                value={t(MODE_KEY[lib.readerSettings.mode ?? 'auto'])}
                 onClick={go('reading')}
               />
-              <LinkRow title="资料库" sub="排序、SMB 服务器" value={`${usage?.books ?? lib.items.length} 本`} onClick={go('library')} />
+              <LinkRow
+                title={t('set.librarySection')}
+                sub={t('m.librarySub')}
+                value={t('lib.bookCount', { n: usage?.books ?? lib.items.length })}
+                onClick={go('library')}
+              />
             </Card>
 
-            <div className="m-set-section">隐私</div>
+            <div className="m-set-section">{t('set.privacy')}</div>
             <Card>
               <LinkRow
-                title="手势密码"
-                sub={lock.enabled ? '离开应用后需要重新画手势' : '未开启'}
-                value={lock.enabled ? '已开启' : '关闭'}
+                title={t('m.lockTitle')}
+                sub={lock.enabled ? t('m.lockOnSub') : t('m.lockOffSub')}
+                value={lock.enabled ? t('m.lockOn') : t('m.lockOff')}
                 onClick={go('privacy')}
               />
             </Card>
 
-            <div className="m-set-section">存储</div>
+            <div className="m-set-section">{t('m.storageSection')}</div>
             <Card>
-              <LinkRow title="存储占用" sub="拷贝的书、封面缓存、配置" value={usage ? fmtBytes(usage.totalBytes) : '统计中…'} onClick={go('storage')} />
+              <LinkRow
+                title={t('set.storage')}
+                sub={t('m.storageSub')}
+                value={usage ? fmtBytes(usage.totalBytes) : t('m.counting')}
+                onClick={go('storage')}
+              />
             </Card>
 
-            <div className="m-set-section">其他</div>
+            <div className="m-set-section">{t('m.otherSection')}</div>
             <Card>
-              <LinkRow title="关于" sub="墨 Sumi Viewer" value={info.version} onClick={go('about')} />
+              <LinkRow title={t('set.about')} sub="墨 Sumi Viewer" value={info.version} onClick={go('about')} />
             </Card>
 
             <p className="m-set-foot">墨 · Sumi Viewer {info.version}</p>
@@ -271,7 +288,7 @@ export function SettingsView({
 
         {page === 'appearance' && (
           <>
-            <div className="m-set-section">主题</div>
+            <div className="m-set-section">{t('m.themeSection')}</div>
             <Card>
               {(Object.keys(THEME_LABEL) as ThemePref[]).map((k) => (
                 <button
@@ -283,8 +300,8 @@ export function SettingsView({
                   }}
                 >
                   <span className="m-set-item-main">
-                    <span className="m-set-item-title">{THEME_LABEL[k].title}</span>
-                    <span className="m-set-item-sub">{THEME_LABEL[k].sub}</span>
+                    <span className="m-set-item-title">{t(THEME_LABEL[k].title)}</span>
+                    <span className="m-set-item-sub">{t(THEME_LABEL[k].sub)}</span>
                   </span>
                   {lib.theme === k && (
                     <svg className="m-set-check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
@@ -294,17 +311,41 @@ export function SettingsView({
                 </button>
               ))}
             </Card>
-            <p className="m-set-foot">阅读器的底色、设置页和书架会一起换。</p>
+            <p className="m-set-foot">{t('m.themeNote')}</p>
+
+            <div className="m-set-section">{t('set.language')}</div>
+            <Card>
+              {(['system', ...LANGS] as const).map((k) => (
+                <button
+                  key={k}
+                  className={`m-set-item ${i18n.pref === k ? 'on' : ''}`}
+                  onClick={() => {
+                    i18n.set(k);
+                    onChanged(t('m.langChanged'));
+                  }}
+                >
+                  <span className="m-set-item-main">
+                    <span className="m-set-item-title">{k === 'system' ? t('set.langSystem') : LANG_NAMES[k]}</span>
+                  </span>
+                  {i18n.pref === k && (
+                    <svg className="m-set-check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M4 12.5l5 5 11-11" />
+                    </svg>
+                  )}
+                </button>
+              ))}
+            </Card>
+            <p className="m-set-foot">{t('set.languageNote')}</p>
           </>
         )}
 
         {page === 'reading' && (
           <>
-            <div className="m-set-section">亮度</div>
+            <div className="m-set-section">{t('m.brightnessSection')}</div>
             <Card>
-              <Row title="阅读亮度" sub={lib.brightness < 0 ? '跟随系统' : `${brightnessToPercent(lib.brightness)}%`}>
+              <Row title={t('m.brightness')} sub={lib.brightness < 0 ? t('m.followSystem') : `${brightnessToPercent(lib.brightness)}%`}>
                 <button className="m-set-action" onClick={() => setBrightness(-1)} disabled={lib.brightness < 0}>
-                  自动
+                  {t('reader.auto')}
                 </button>
               </Row>
               <div className="m-set-slider">
@@ -313,91 +354,94 @@ export function SettingsView({
                   min={MIN_BRIGHTNESS_PERCENT}
                   max={100}
                   value={brightnessToPercent(lib.brightness) ?? 70}
-                  aria-label="阅读亮度"
+                  aria-label={t('m.brightness')}
                   onChange={(e) => setBrightness(percentToBrightness(Number(e.target.value)))}
                 />
               </div>
             </Card>
 
-            <div className="m-set-section">翻页</div>
+            <div className="m-set-section">{t('m.pagingSection')}</div>
             <Card>
-              <Row title="默认翻页方式" sub="打开新书时用">
+              <Row title={t('m.defaultMode')} sub={t('m.defaultModeSub')}>
                 <select className="m-select" value={lib.readerSettings.mode ?? 'auto'} onChange={(e) => setReaderMode(e.target.value as 'auto' | 'single' | 'double' | 'scroll')}>
                   {(['auto', 'single', 'double', 'scroll'] as const).map((m) => (
                     <option key={m} value={m}>
-                      {MODE_LABEL[m]}
+                      {t(MODE_KEY[m])}
                     </option>
                   ))}
                 </select>
               </Row>
-              <Row title="音量键翻页">
-                <Switch on={lib.volumeKeys} onChange={(v) => mobileLibrary.saveSettings({ volumeKeys: v })} label="音量键翻页" />
+              <Row title={t('m.volumeKeys')}>
+                <Switch on={lib.volumeKeys} onChange={(v) => mobileLibrary.saveSettings({ volumeKeys: v })} label={t('m.volumeKeys')} />
               </Row>
-              <Row title="阅读时常亮">
-                <Switch on={lib.keepAwake} onChange={(v) => mobileLibrary.saveSettings({ keepAwake: v })} label="阅读时常亮" />
+              <Row title={t('m.keepAwake')}>
+                <Switch on={lib.keepAwake} onChange={(v) => mobileLibrary.saveSettings({ keepAwake: v })} label={t('m.keepAwake')} />
               </Row>
             </Card>
-            <p className="m-set-foot">亮度只影响阅读器；退出阅读后恢复系统亮度。</p>
+            <p className="m-set-foot">{t('m.brightnessNote')}</p>
           </>
         )}
 
         {page === 'privacy' && (
           <>
-            <div className="m-set-section">应用锁</div>
+            <div className="m-set-section">{t('m.lockSection')}</div>
             <Card>
               <Row
-                title="手势密码"
-                sub={lock.enabled ? '每次离开应用再回来都要画一次' : '开启后别人拿到手机也看不到内容'}
+                title={t('m.lockTitle')}
+                sub={lock.enabled ? t('m.lockPageOn') : t('m.lockPageOff')}
               >
-                <Switch on={lock.enabled} onChange={(v) => setLockFlow(v ? 'set' : 'disable')} label="手势密码" />
+                <Switch on={lock.enabled} onChange={(v) => setLockFlow(v ? 'set' : 'disable')} label={t('m.lockTitle')} />
               </Row>
               {lock.enabled && (
                 <button className="m-set-item" onClick={() => setLockFlow('set')}>
                   <span className="m-set-item-main">
-                    <span className="m-set-item-title">修改手势</span>
-                    <span className="m-set-item-sub">重新画两次覆盖原来的</span>
+                    <span className="m-set-item-title">{t('m.changePattern')}</span>
+                    <span className="m-set-item-sub">{t('m.changePatternSub')}</span>
                   </span>
                   <Chevron />
                 </button>
               )}
             </Card>
-            <p className="m-set-foot">
-              手势只保存加盐派生值，不保存原图；忘记手势只能在系统里清除应用数据（资料会一起没）。
-            </p>
+            <p className="m-set-foot">{t('m.lockNote')}</p>
           </>
         )}
 
         {page === 'library' && (
           <>
-            <div className="m-set-section">书架</div>
+            <div className="m-set-section">{t('m.shelfSection')}</div>
             <Card>
-              <Row title="排序">
+              <Row title={t('m.sort')}>
                 <select className="m-select" value={lib.sort} onChange={(e) => mobileLibrary.saveSettings({ sort: e.target.value as SortKey })}>
-                  {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
+                  {(Object.keys(SORT_KEY) as SortKey[]).map((k) => (
                     <option key={k} value={k}>
-                      {SORT_LABEL[k]}
+                      {t(SORT_KEY[k])}
                     </option>
                   ))}
                 </select>
               </Row>
-              <LinkRow title="回收站" sub="删除先放这里，可恢复" value={trashCount ? `${trashCount} 本` : '空'} onClick={onOpenTrash} />
-              <Row title="藏书" sub={`${readCount} 本有阅读进度`}>
-                <span className="m-set-item-value">{usage?.books ?? lib.items.length} 本</span>
+              <LinkRow
+                title={t('m.trash')}
+                sub={t('m.trashSub')}
+                value={trashCount ? t('lib.bookCount', { n: trashCount }) : t('m.emptyValue')}
+                onClick={onOpenTrash}
+              />
+              <Row title={t('m.holdings')} sub={t('m.readingCount', { n: readCount })}>
+                <span className="m-set-item-value">{t('lib.bookCount', { n: usage?.books ?? lib.items.length })}</span>
               </Row>
             </Card>
 
             <div className="m-set-section">
-              SMB 服务器
+              {t('m.smbServers')}
               <button className="m-set-section-action" onClick={onOpenSmb}>
-                添加
+                {t('m.add')}
               </button>
             </div>
             <Card>
               {profiles.length === 0 ? (
                 <button className="m-set-item" onClick={onOpenSmb}>
                   <span className="m-set-item-main">
-                    <span className="m-set-item-title">还没有服务器</span>
-                    <span className="m-set-item-sub">局域网里自动找，或手输地址</span>
+                    <span className="m-set-item-title">{t('m.noServers')}</span>
+                    <span className="m-set-item-sub">{t('m.noServersSub')}</span>
                   </span>
                   <Chevron />
                 </button>
@@ -407,30 +451,30 @@ export function SettingsView({
                     <span className="m-set-item-main">
                       <span className="m-set-item-title">{`${p.host}${p.port !== 445 ? `:${p.port}` : ''}/${p.share}`}</span>
                       <span className="m-set-item-sub">
-                        {p.user || '匿名'}
-                        {p.pass ? ' · 已存密码' : ' · 需输入密码'}
+                        {p.user || t('m.anonymous')}
+                        {p.pass ? t('m.passSaved') : t('m.passNeeded')}
                       </span>
                     </span>
                     <button className="m-set-action danger" onClick={() => void removeProfile(p.id)}>
-                      删除
+                      {t('common.delete')}
                     </button>
                   </div>
                 ))
               )}
             </Card>
-            <p className="m-set-foot">导入时会拷一份到应用目录，断网也能看；从书架移除会删掉拷贝。</p>
+            <p className="m-set-foot">{t('m.smbNote')}</p>
           </>
         )}
 
         {page === 'storage' && (
           <>
-            <div className="m-set-section">合计</div>
+            <div className="m-set-section">{t('m.totalSection')}</div>
             <Card>
               <div className="m-set-usage-head">
                 <span className="m-usage-total">{fmtBytes(usage?.totalBytes ?? 0)}</span>
-                {usage?.quota ? <span className="m-dim small">可用配额 {fmtBytes(usage.quota)}</span> : null}
+                {usage?.quota ? <span className="m-dim small">{t('m.quota', { size: fmtBytes(usage.quota) })}</span> : null}
               </div>
-              <div className="m-usage-bar" role="img" aria-label="占用比例">
+              <div className="m-usage-bar" role="img" aria-label={t('m.usageRatio')}>
                 {usage &&
                   (['local', 'thumbs', 'meta', 'files', 'kv'] as const).map((k) => {
                     const pct = usage.totalBytes ? (usage[k].bytes / usage.totalBytes) * 100 : 0;
@@ -440,65 +484,67 @@ export function SettingsView({
               <ul className="m-usage-list">
                 {usage?.local.count ? (
                   <li>
-                    <span className="m-usage-dot local" /> 拷进本机的书
+                    <span className="m-usage-dot local" /> {t('m.usageLocal')}
                     <span className="m-dim">
-                      {usage.local.count} 本 · {fmtBytes(usage.local.bytes)}
+                      {t('lib.bookCount', { n: usage.local.count })} · {fmtBytes(usage.local.bytes)}
                     </span>
                   </li>
                 ) : null}
                 <li>
-                  <span className="m-usage-dot thumbs" /> 封面缩略图
+                  <span className="m-usage-dot thumbs" /> {t('m.usageThumbs')}
                   <span className="m-dim">
-                    {usage?.thumbs.count ?? 0} 张 · {fmtBytes(usage?.thumbs.bytes ?? 0)}
+                    {t('m.countUnit', { n: usage?.thumbs.count ?? 0 })} · {fmtBytes(usage?.thumbs.bytes ?? 0)}
                   </span>
                 </li>
                 <li>
-                  <span className="m-usage-dot meta" /> 书籍信息与进度
+                  <span className="m-usage-dot meta" /> {t('m.usageMeta')}
                   <span className="m-dim">
-                    {usage?.meta.count ?? 0} 条 · {fmtBytes(usage?.meta.bytes ?? 0)}
+                    {t('m.recordUnit', { n: usage?.meta.count ?? 0 })} · {fmtBytes(usage?.meta.bytes ?? 0)}
                   </span>
                 </li>
                 {usage?.files.count ? (
                   <li>
-                    <span className="m-usage-dot files" /> 文件副本
+                    <span className="m-usage-dot files" /> {t('m.usageFiles')}
                     <span className="m-dim">
-                      {usage.files.count} 个 · {fmtBytes(usage.files.bytes)}
+                      {t('m.countUnit', { n: usage.files.count })} · {fmtBytes(usage.files.bytes)}
                     </span>
                   </li>
                 ) : null}
                 <li>
-                  <span className="m-usage-dot kv" /> 设置与服务器配置
+                  <span className="m-usage-dot kv" /> {t('m.usageKv')}
                   <span className="m-dim">{fmtBytes(usage?.kv.bytes ?? 0)}</span>
                 </li>
               </ul>
             </Card>
 
-            <div className="m-set-section">清理</div>
+            <div className="m-set-section">{t('m.cleanSection')}</div>
             <Card>
               <button className="m-set-item" onClick={() => void cleanThumbs()} disabled={!!busy || !usage?.thumbs.count}>
                 <span className="m-set-item-main">
-                  <span className="m-set-item-title">清理封面缓存</span>
-                  <span className="m-set-item-sub">下次浏览时自动重建，不影响进度</span>
+                  <span className="m-set-item-title">{t('m.cleanCovers')}</span>
+                  <span className="m-set-item-sub">{t('m.cleanCoversSub')}</span>
                 </span>
                 <span className="m-set-item-value">{busy ?? fmtBytes(usage?.thumbs.bytes ?? 0)}</span>
               </button>
               <button className="m-set-item" onClick={() => void prune()} disabled={!!busy || !usage?.local.count}>
                 <span className="m-set-item-main">
-                  <span className="m-set-item-title">清理无用拷贝</span>
-                  <span className="m-set-item-sub">已从书架移除、但文件还在的</span>
+                  <span className="m-set-item-title">{t('m.pruneCopies')}</span>
+                  <span className="m-set-item-sub">{t('m.pruneCopiesSub')}</span>
                 </span>
                 <Chevron />
               </button>
               <button className="m-set-item" onClick={() => void persist()} disabled={usage?.persisted}>
                 <span className="m-set-item-main">
-                  <span className="m-set-item-title">防止被系统清理</span>
-                  <span className="m-set-item-sub">申请持久化存储，空间紧张时不回收</span>
+                  <span className="m-set-item-title">{t('m.preventCleanup')}</span>
+                  <span className="m-set-item-sub">{t('m.preventCleanupSub')}</span>
                 </span>
-                <span className="m-set-item-value">{usage?.persisted ? '已开启' : '去申请'}</span>
+                <span className="m-set-item-value">{usage?.persisted ? t('m.lockOn') : t('m.requestIt')}</span>
               </button>
             </Card>
             <p className="m-set-foot">
-              手机存储、SD 卡、SMB 上原处的书不占这份空间（{localNote ? `里头的 ${localNote} 是拷进来的副本` : '资料库只记位置与进度'}）。
+              {localNote
+                ? t('m.storageNoteLocal', { size: localNote })
+                : t('m.storageNote')}
             </p>
           </>
         )}
@@ -511,19 +557,19 @@ export function SettingsView({
                 <div className="m-set-about-name">墨 · Sumi Viewer</div>
                 <div className="m-set-item-sub">
                   {info.version}
-                  {info.build ? ` · 构建 ${info.build}` : ''}
+                  {info.build ? ` · ${t('m.buildN', { n: info.build })}` : ''}
                 </div>
               </div>
             </div>
             <Card>
-              <Row title="版本" sub={info.build ? `构建 ${info.build}` : undefined}>
+              <Row title={t('m.version')} sub={info.build ? t('m.buildN', { n: info.build }) : undefined}>
                 <span className="m-set-item-value">{info.version}</span>
               </Row>
-              <Row title="平台">
+              <Row title={t('m.platform')}>
                 <span className="m-set-item-value">{info.platform}</span>
               </Row>
-              <Row title="支持格式" sub=".mcomic · PDF · CBZ · 单图" />
-              <Row title="开源协议">
+              <Row title={t('m.formats')} sub={t('m.formatsValue')} />
+              <Row title={t('m.license')}>
                 <span className="m-set-item-value">MIT</span>
               </Row>
               <button
@@ -531,13 +577,13 @@ export function SettingsView({
                 onClick={() => window.open('https://github.com/Reuben-Sun/Sumi-Viewer', '_blank', 'noreferrer')}
               >
                 <span className="m-set-item-main">
-                  <span className="m-set-item-title">项目主页</span>
+                  <span className="m-set-item-title">{t('m.projectHome')}</span>
                   <span className="m-set-item-sub">github.com/Reuben-Sun/Sumi-Viewer</span>
                 </span>
                 <Chevron />
               </button>
             </Card>
-            <p className="m-set-foot">MCOMIC 由 Sumi 读写；PDF 走 pdf.js；SMB 用 jcifs-ng。</p>
+            <p className="m-set-foot">{t('m.aboutNote')}</p>
           </>
         )}
       </div>
@@ -549,7 +595,7 @@ export function SettingsView({
             onDone: () => {
               setLockFlow(null);
               void files.setPrivacyLock(true);
-              onChanged(lock.enabled ? '已更新手势密码' : '已开启手势密码');
+              onChanged(lock.enabled ? t('m.lockUpdated') : t('m.lockEnabled'));
             },
           }}
           onCancel={() => setLockFlow(null)}
@@ -564,7 +610,7 @@ export function SettingsView({
               void lockStore.clear();
               void files.setPrivacyLock(false);
               setLockFlow(null);
-              onChanged('已关闭手势密码');
+              onChanged(t('m.lockDisabled'));
             },
           }}
           onCancel={() => setLockFlow(null)}

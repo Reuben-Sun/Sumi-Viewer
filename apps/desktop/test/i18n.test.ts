@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { detectLang, interpolate, normalizeTag, resolveLang, translate } from '../src/lib/i18n';
+import { detectLang, interpolate, normalizeTag, resolveLang } from '@sumi/i18n';
+import { translate } from '@sumi/i18n';
 
 describe('detectLang', () => {
   it('简体中文系 → zh-Hans', () => {
@@ -79,18 +80,14 @@ describe('translate', () => {
 
 describe('字典完整性', () => {
   it('三种语言的键完全一致', async () => {
-    const { zhHans } = await import('../src/lib/messages/zh-Hans');
-    const { en } = await import('../src/lib/messages/en');
-    const { ja } = await import('../src/lib/messages/ja');
+    const { zhHans, en, ja } = await import('@sumi/i18n');
     const keys = Object.keys(zhHans).sort();
     expect(Object.keys(en).sort()).toEqual(keys);
     expect(Object.keys(ja).sort()).toEqual(keys);
   });
 
   it('译文非空，且占位符与源语言一致', async () => {
-    const { zhHans } = await import('../src/lib/messages/zh-Hans');
-    const { en } = await import('../src/lib/messages/en');
-    const { ja } = await import('../src/lib/messages/ja');
+    const { zhHans, en, ja } = await import('@sumi/i18n');
     const slots = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
     const problems: string[] = [];
     for (const key of Object.keys(zhHans) as (keyof typeof zhHans)[]) {

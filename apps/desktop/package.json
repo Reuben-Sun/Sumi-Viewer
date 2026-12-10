@@ -17,6 +17,7 @@
   },
   "devDependencies": {
     "@sumi/core": "*",
+    "@sumi/i18n": "*",
     "@sumi/reader": "*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

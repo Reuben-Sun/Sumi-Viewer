@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { cooldownMs, createLock, isValidPattern, MIN_POINTS, normalizePattern, verifyLock, type LockRecord } from './lock';
 import { lockStore } from './lockStore';
 import { files } from './platform';
+import { useT } from './i18n';
 
 /**
  * 九点位置（百分比），画线用。
@@ -21,6 +22,7 @@ type Mode =
   | { kind: 'disable'; record: LockRecord; onDone: () => void };
 
 export function LockScreen({ mode, onCancel }: { mode: Mode; onCancel?: () => void }) {
+  const { t } = useT();
   const [path, setPath] = useState<number[]>([]);
   const [drawing, setDrawing] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -102,7 +104,7 @@ export function LockScreen({ mode, onCancel }: { mode: Mode; onCancel?: () => vo
   const finish = async (pts: number[]) => {
     const code = normalizePattern(pts);
     if (!isValidPattern(code)) {
-      setMsg(`至少连接 ${MIN_POINTS} 个点`);
+      setMsg(t('m.patternMin', { n: MIN_POINTS }));
       setError(true);
       setPath([]);
       return;
@@ -110,13 +112,13 @@ export function LockScreen({ mode, onCancel }: { mode: Mode; onCancel?: () => vo
     if (mode.kind === 'set') {
       if (!first) {
         setFirst(code);
-        setMsg('再画一次确认');
+        setMsg(t('m.patternRepeat'));
         setPath([]);
         return;
       }
       if (code.join('-') !== first.join('-')) {
         setFirst(null);
-        setMsg('两次不一致，重新设置');
+        setMsg(t('m.patternMismatch'));
         setError(true);
         setPath([]);
         return;
@@ -126,7 +128,7 @@ export function LockScreen({ mode, onCancel }: { mode: Mode; onCancel?: () => vo
         await lockStore.save(await createLock(code));
         mode.onDone();
       } catch (e) {
-        setMsg(`保存失败：${(e as Error).message}`);
+        setMsg(t('m.patternSaveFailed', { error: (e as Error).message }));
         setError(true);
       } finally {
         setBusy(false);
@@ -137,7 +139,7 @@ export function LockScreen({ mode, onCancel }: { mode: Mode; onCancel?: () => vo
     // unlock / disable 都要校验
     const rec = mode.kind === 'disable' ? mode.record : lockStore.get().record;
     if (!rec) {
-      setMsg('没有设置手势密码');
+      setMsg(t('m.patternNone'));
       setError(true);
       return;
     }
@@ -147,7 +149,7 @@ export function LockScreen({ mode, onCancel }: { mode: Mode; onCancel?: () => vo
     if (!ok) {
       const n = fails + 1;
       setFails(n);
-      setMsg('手势不对');
+      setMsg(t('m.patternWrong'));
       setError(true);
       setPath([]);
       const wait = cooldownMs(n);
@@ -167,11 +169,11 @@ export function LockScreen({ mode, onCancel }: { mode: Mode; onCancel?: () => vo
   const title =
     mode.kind === 'set'
       ? first
-        ? '再画一次确认'
-        : '设置手势密码'
+        ? t('m.patternRepeat')
+        : t('m.patternSetTitle')
       : mode.kind === 'disable'
-        ? '验证手势以关闭'
-        : (mode.title ?? '解锁');
+        ? t('m.patternToDisable')
+        : (mode.title ?? t('m.unlock'));
 
   return (
     <div className="m-lock">
@@ -179,7 +181,7 @@ export function LockScreen({ mode, onCancel }: { mode: Mode; onCancel?: () => vo
         <div className="m-mark big">墨</div>
         <div className="m-lock-title">{title}</div>
         <div className={`m-lock-msg ${error ? 'err' : ''}`}>
-          {coolLeft > 0 ? `请 ${coolLeft} 秒后再试` : (msg ?? (mode.kind === 'set' ? `至少连接 ${MIN_POINTS} 个点` : ' '))}
+          {coolLeft > 0 ? t('m.patternWait', { n: coolLeft }) : (msg ?? (mode.kind === 'set' ? t('m.patternMin', { n: MIN_POINTS }) : ' '))}
         </div>
       </div>
 
@@ -208,13 +210,13 @@ export function LockScreen({ mode, onCancel }: { mode: Mode; onCancel?: () => vo
       </div>
 
       <div className="m-lock-foot">
-        {mode.kind === 'unlock' && '开启后离开应用再回来需要重新画出手势'}
-        {mode.kind === 'set' && (first ? '两次一致才会生效' : '建议跳过太简单的形状')}
-        {mode.kind === 'disable' && '验证通过后将关闭手势密码'}
+        {mode.kind === 'unlock' && t('m.patternUnlockNote')}
+        {mode.kind === 'set' && (first ? t('m.patternSetFirst') : t('m.patternSetSecond'))}
+        {mode.kind === 'disable' && t('m.patternDisableNote')}
       </div>
       {onCancel && (
         <button className="m-lock-cancel" onClick={onCancel}>
-          取消
+          {t('common.cancel')}
         </button>
       )}
     </div>

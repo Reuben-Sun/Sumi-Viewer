@@ -16,6 +16,7 @@ import { TrashView } from './TrashView';
 import { LockScreen } from './LockScreen';
 import { lockStore, useLock } from './lockStore';
 import { refreshTheme, watchSystemTheme } from './theme';
+import { t, useT } from './i18n';
 
 configurePdf({ workerSrc: pdfWorkerUrl, assetsBase: new URL('./pdfjs/', document.baseURI).toString() });
 
@@ -67,6 +68,7 @@ function useMedia(q: string): boolean {
 }
 
 export function App() {
+  const { t } = useT();
   const lib = useMobileLibrary();
   const lock = useLock();
   /** 锁定中：盖住一切内容（书架 / 阅读器 / 设置） */
@@ -136,8 +138,8 @@ export function App() {
     async (it: MobileItem) => {
       try {
         const r = await files.exportTo(it.ref);
-        if (r.saved) toast.show(`已导出 ${it.ref.name}`);
-        else if (r.error) toast.show(`导出失败：${r.error}`);
+        if (r.saved) toast.show(t('m.exported', { name: it.ref.name }));
+        else if (r.error) toast.show(t('m.exportFailed', { error: r.error }));
       } catch (e) {
         toast.show(errText(e));
       }
@@ -176,7 +178,7 @@ export function App() {
         void files.setBrightness(mobileLibrary.state.brightness ?? -1);
       } catch (e) {
         console.error('[sumi] open failed', e);
-        toast.show(`无法打开：${errText(e)}`);
+        toast.show(t('rd.cannotOpen', { error: errText(e) }));
         mobileLibrary.patch(item.id, { error: errText(e) });
       } finally {
         setOpening(false);
@@ -206,7 +208,11 @@ export function App() {
   const nextBook: NextBook | undefined = nextItem
     ? {
         title: nextItem.title,
-        subtitle: [nextItem.volume != null ? `第 ${nextItem.volume} 卷` : null, nextItem.series, `${nextItem.pageCount} 页`]
+        subtitle: [
+          nextItem.volume != null ? t('reader.volumeN', { n: nextItem.volume }) : null,
+          nextItem.series,
+          t('lib.pageCount', { n: nextItem.pageCount }),
+        ]
           .filter(Boolean)
           .join(' · '),
         cover: nextCover,
@@ -235,7 +241,7 @@ export function App() {
       void files.setPrivacyLock(!!lockStore.get().record);
       // 老版本入库时没存文件内标签：后台补一遍（只改 tags，不动其他字段）
       void mobileLibrary.backfillTags().then((n) => {
-        if (n) toast.show(`已读取 ${n} 本的标签`);
+        if (n) toast.show(t('m.tagsRead', { n }));
       });
       await smbProfiles.load();
       files.smbSyncProfiles(smbProfiles.get());
@@ -297,14 +303,14 @@ export function App() {
     try {
       const refs = folder ? await files.pickFolder() : await files.pick();
       if (!refs.length) {
-        if (folder) toast.show('这个文件夹里没有找到书');
+        if (folder) toast.show(t('m.folderEmpty'));
         return;
       }
       const items = await mobileLibrary.importPicked(refs);
       if (items.length === 1 && !items[0].error) await openItem(items[0]);
-      else toast.show(`已添加 ${items.length} 本`);
+      else toast.show(t('m.added', { n: items.length }));
     } catch (e) {
-      toast.show(`导入失败：${errText(e)}`);
+      toast.show(t('app.importFailed', { error: errText(e) }));
     }
   };
 
@@ -418,7 +424,7 @@ export function App() {
             setOpened((o) => (o ? { ...o, item: { ...o.item, bookmarks: ids } } : o));
           }}
           actions={
-            <button className={`sumi-btn ${brightnessOpen ? 'active' : ''}`} title="阅读亮度" onClick={() => setBrightnessOpen((o) => !o)}>
+            <button className={`sumi-btn ${brightnessOpen ? 'active' : ''}`} title={t('m.brightness')} onClick={() => setBrightnessOpen((o) => !o)}>
               {Icon.sun}
             </button>
           }
@@ -432,7 +438,7 @@ export function App() {
         {brightnessOpen && (
           <div className="m-brightness" onPointerDown={(e) => e.stopPropagation()}>
             <div className="m-brightness-head">
-              <span>{lib.brightness < 0 ? '跟随系统' : `${brightnessToPercent(lib.brightness)}%`}</span>
+              <span>{lib.brightness < 0 ? t('m.followSystem') : `${brightnessToPercent(lib.brightness)}%`}</span>
               <button
                 className="m-brightness-reset"
                 onClick={() => {
@@ -440,7 +446,7 @@ export function App() {
                   void files.setBrightness(-1);
                 }}
               >
-                自动
+                {t('reader.auto')}
               </button>
             </div>
             <input
@@ -474,7 +480,7 @@ export function App() {
       <header className="m-header">
         {searching ? (
           <>
-            <input className="m-search" autoFocus placeholder="搜索标题、作者、系列" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input className="m-search" autoFocus placeholder={t('m.searchPlaceholder')} value={query} onChange={(e) => setQuery(e.target.value)} />
             <button
               className="m-icon"
               onClick={() => {
@@ -482,30 +488,30 @@ export function App() {
                 setQuery('');
               }}
             >
-              取消
+              {t('common.cancel')}
             </button>
           </>
         ) : (
           <>
-            <button className="m-brand m-brand-btn" aria-label="设置" onClick={() => setSettingsOpen(true)}>
-              <span className="m-mark">墨</span>书架
+            <button className="m-brand m-brand-btn" aria-label={t('lib.settings')} onClick={() => setSettingsOpen(true)}>
+              <span className="m-mark">墨</span>{t('m.shelf')}
             </button>
-            <button className="m-icon m-trash-btn" aria-label="回收站" onClick={() => setTrashOpen(true)}>
+            <button className="m-icon m-trash-btn" aria-label={t('m.trash')} onClick={() => setTrashOpen(true)}>
               <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M4 7h16M9 7V5h6v2M6 7l1 12h10l1-12M10 11v5M14 11v5" />
               </svg>
               {trashed.length > 0 && <span className="m-badge">{trashed.length}</span>}
             </button>
-            <button className="m-icon" aria-label="搜索" onClick={() => setSearching(true)}>
+            <button className="m-icon" aria-label={t('m.search')} onClick={() => setSearching(true)}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <circle cx="11" cy="11" r="7" />
                 <path d="M20 20l-4-4" />
               </svg>
             </button>
             <select className="m-sort" value={lib.sort} onChange={(e) => mobileLibrary.saveSettings({ sort: e.target.value as SortKey })}>
-              <option value="recent">最近</option>
-              <option value="added">添加</option>
-              <option value="title">标题</option>
+              <option value="recent">{t('m.sortRecent')}</option>
+              <option value="added">{t('m.sortAdded')}</option>
+              <option value="title">{t('lib.sortTitle')}</option>
             </select>
           </>
         )}
@@ -514,7 +520,7 @@ export function App() {
       {allTags.length > 0 && !searching && (
         <div className="m-tagbar" ref={tagbarRef}>
           <button className={`m-tagchip ${tagFilter === null ? 'on' : ''}`} onClick={() => setTagFilter(null)}>
-            全部
+            {t('lib.all')}
           </button>
           {/* 只留一行：按可用宽度尽量多放，放不下的收进右侧"展开"里 */}
           {allTags.slice(0, Math.max(1, tagShown)).map((t) => (
@@ -527,7 +533,7 @@ export function App() {
               <span className="m-tagcount">{t.count}</span>
             </button>
           ))}
-          <button className="m-tagmore" aria-label="展开全部标签" onClick={openTagPicker}>
+          <button className="m-tagmore" aria-label={t('m.expandTags')} onClick={openTagPicker}>
             <span>{allTags.length > tagShown ? `+${allTags.length - tagShown}` : ''}</span>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M6 9l6 6 6-6" />
@@ -549,7 +555,7 @@ export function App() {
           <div className="m-continue" onClick={() => void openItem(continueItem)}>
             <Cover item={continueItem} />
             <div className="m-continue-info">
-              <div className="m-dim">继续阅读</div>
+              <div className="m-dim">{t('reader.continueReading')}</div>
               <div className="m-continue-title">{continueItem.title}</div>
               <div className="m-bar">
                 <div style={{ width: `${((continueItem.progress!.page + 1) / continueItem.progress!.pageCount) * 100}%` }} />
@@ -564,15 +570,15 @@ export function App() {
         {lib.loaded && items.length === 0 ? (
           <div className="m-empty">
             <div className="m-empty-mark">墨</div>
-            <p>{lib.items.length ? '没有匹配的漫画' : '书架是空的'}</p>
-            <p className="m-dim">支持 .mcomic · PDF · CBZ</p>
+            <p>{lib.items.length ? t('m.noMatch') : t('m.shelfEmpty')}</p>
+            <p className="m-dim">{t('m.supported')}</p>
             {!lib.items.length && (
               <div className="m-empty-actions">
                 <button className="m-btn" onClick={() => void pick()}>
-                  导入文件
+                  {t('m.importFiles')}
                 </button>
                 <button className="m-btn ghost" onClick={() => void pick(true)}>
-                  导入文件夹
+                  {t('m.importFolder')}
                 </button>
               </div>
             )}
@@ -601,7 +607,9 @@ export function App() {
                     </div>
                   )}
                   <div className="m-title">{it.title}</div>
-                  <div className="m-sub">{it.error ? '无法读取' : it.missing ? '文件已失效' : `${it.pageCount} 页`}</div>
+                  <div className="m-sub">
+                    {it.error ? t('lib.unreadable') : it.missing ? t('m.fileGone') : t('lib.pageCount', { n: it.pageCount })}
+                  </div>
                 </div>
               );
             })}
@@ -617,14 +625,14 @@ export function App() {
               <>
                 <button
                   className="m-fab ghost"
-                  aria-label="从 SMB 导入"
-                  title="从 SMB 导入"
+                  aria-label={t('m.fromSmb')}
+                  title={t('m.fromSmb')}
                   onClick={() => {
                     setFabOpen(false);
                     setSmbOpen(true);
                   }}
                 >
-                  {narrow && <span className="m-fab-label">从 SMB 导入</span>}
+                  {narrow && <span className="m-fab-label">{t('m.fromSmb')}</span>}
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <rect x="3" y="4" width="18" height="6" rx="1.5" />
                     <rect x="3" y="14" width="18" height="6" rx="1.5" />
@@ -633,14 +641,14 @@ export function App() {
                 </button>
                 <button
                   className="m-fab ghost"
-                  aria-label="导入文件夹"
-                  title="导入文件夹"
+                  aria-label={t('m.importFolder')}
+                  title={t('m.importFolder')}
                   onClick={() => {
                     setFabOpen(false);
                     void pick(true);
                   }}
                 >
-                  {narrow && <span className="m-fab-label">导入文件夹</span>}
+                  {narrow && <span className="m-fab-label">{t('m.importFolder')}</span>}
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M3 7.5A1.5 1.5 0 014.5 6h4l2 2.5h7A1.5 1.5 0 0119 10v7.5A1.5 1.5 0 0117.5 19h-13A1.5 1.5 0 013 17.5z" />
                   </svg>
@@ -648,13 +656,13 @@ export function App() {
                 {narrow && (
                   <button
                     className="m-fab ghost"
-                    aria-label="导入文件"
+                    aria-label={t('m.importFiles')}
                     onClick={() => {
                       setFabOpen(false);
                       void pick();
                     }}
                   >
-                    <span className="m-fab-label">导入文件</span>
+                    <span className="m-fab-label">{t('m.importFiles')}</span>
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z" />
                       <path d="M14 3v5h5M12 12v6M9 15h6" />
@@ -665,7 +673,7 @@ export function App() {
             )}
             <button
               className={`m-fab ${narrow && fabOpen ? 'turned' : ''}`}
-              aria-label={narrow && fabOpen ? '收起' : '导入'}
+              aria-label={narrow && fabOpen ? t('common.collapse') : t('m.import')}
               aria-expanded={narrow ? fabOpen : undefined}
               onClick={() => (narrow ? setFabOpen((o) => !o) : void pick())}
             >
@@ -699,15 +707,15 @@ export function App() {
           <div className="m-tagpanel-scrim" onClick={() => setTagPicker(false)} />
           <div className="m-tagpanel down" style={{ top: tagPanelTop }} onClick={(e) => e.stopPropagation()}>
             <div className="m-tagpanel-head">
-              <div className="m-smb-title">全部标签</div>
-              <span className="m-dim small">共 {allTags.length} 个</span>
-              <button className="m-icon" onClick={() => setTagPicker(false)} aria-label="关闭">
+              <div className="m-smb-title">{t('m.allTags')}</div>
+              <span className="m-dim small">{t('m.tagTotal', { n: allTags.length })}</span>
+              <button className="m-icon" onClick={() => setTagPicker(false)} aria-label={t('common.close')}>
                 ✕
               </button>
             </div>
             <div className="m-tagpanel-grid">
               <button className={`m-tagchip ${tagFilter === null ? 'on' : ''}`} onClick={() => { setTagFilter(null); setTagPicker(false); }}>
-                全部
+                {t('lib.all')}
               </button>
               {allTags.map((t) => (
                 <button
@@ -745,7 +753,7 @@ export function App() {
                 void openItem(it);
               }}
             >
-              阅读
+              {t('lib.read')}
             </button>
             <button
               className="m-pop-item"
@@ -755,7 +763,7 @@ export function App() {
                 setSheet(it);
               }}
             >
-              详情
+              {t('m.details')}
             </button>
             <button
               className="m-pop-item"
@@ -765,7 +773,7 @@ export function App() {
                 void shareItem(it);
               }}
             >
-              分享…
+              {t('m.share')}
             </button>
             <button
               className="m-pop-item"
@@ -775,7 +783,7 @@ export function App() {
                 void exportItem(it);
               }}
             >
-              导出到文件夹…
+              {t('m.exportToFolder')}
             </button>
             <button
               className="m-pop-item danger"
@@ -783,10 +791,10 @@ export function App() {
                 const it = pop.item;
                 setPop(null);
                 mobileLibrary.trash(it.id);
-                toast.show('已移入回收站');
+                toast.show(t('m.movedToTrash'));
               }}
             >
-              移入回收站
+              {t('m.moveToTrash')}
             </button>
           </div>
         </>
@@ -797,7 +805,7 @@ export function App() {
       {smbOpen && (
         <SmbSheet
           onClose={() => setSmbOpen(false)}
-          onImported={(n) => toast.show(n ? `已从 SMB 导入 ${n} 本` : '没有导入成功')}
+          onImported={(n) => toast.show(n ? t('m.smbImported', { n }) : t('m.smbNothing'))}
         />
       )}
 
@@ -810,7 +818,8 @@ export function App() {
                 <div className="m-continue-title">{sheet.title}</div>
                 {sheet.author.length > 0 && <div className="m-dim">{sheet.author.join(', ')}</div>}
                 <div className="m-dim">
-                  {sheet.kind.toUpperCase()} · {sheet.pageCount} 页 · {sheet.direction === 'rtl' ? '右→左' : sheet.direction === 'ttb' ? '条漫' : '左→右'}
+                  {sheet.kind.toUpperCase()} · {t('lib.pageCount', { n: sheet.pageCount })} ·{' '}
+                  {sheet.direction === 'rtl' ? t('lib.directionRtl') : sheet.direction === 'ttb' ? t('lib.directionTtb') : t('lib.directionLtr')}
                 </div>
                 <div className="m-dim small">{sheet.ref.name}</div>
               </div>
@@ -832,7 +841,7 @@ export function App() {
             })()}
             {(sheet.tags?.length ?? 0) > 0 && (
               <>
-                <div className="m-dim small">文件内标签</div>
+                <div className="m-dim small">{t('lib.tagInFile')}</div>
                 <div className="m-sheet-tags">
                   {sheet.tags!.map((t) => (
                     <button
@@ -850,21 +859,21 @@ export function App() {
               </>
             )}
             <button className="m-sheet-btn" onClick={() => (setSheet(null), void openItem(sheet))}>
-              阅读
+              {t('lib.read')}
             </button>
             {sheet.progress && (
               <button className="m-sheet-btn" onClick={() => (mobileLibrary.patch(sheet.id, { progress: undefined }), setSheet(null))}>
-                清除阅读进度
+                {t('m.clearProgress')}
               </button>
             )}
             <button className="m-sheet-btn" onClick={() => (setSheet(null), void mobileLibrary.add(sheet.ref))}>
-              重新读取信息
+              {t('m.rereadInfo')}
             </button>
             <button className="m-sheet-btn" onClick={() => void shareItem(sheet)}>
-              分享…
+              {t('m.share')}
             </button>
             <button className="m-sheet-btn" onClick={() => void exportItem(sheet)}>
-              导出到文件夹…
+              {t('m.exportToFolder')}
             </button>
             <button
               className="m-sheet-btn danger"
@@ -872,10 +881,10 @@ export function App() {
                 const id = sheet.id;
                 setSheet(null);
                 mobileLibrary.trash(id);
-                toast.show('已移入回收站');
+                toast.show(t('m.movedToTrash'));
               }}
             >
-              移入回收站
+              {t('m.moveToTrash')}
             </button>
           </div>
         </div>
@@ -884,7 +893,11 @@ export function App() {
       {(opening || lib.importing) && (
         <div className="m-loading">
           <div className="sumi-spinner" />
-          <span>{lib.importing ? `正在导入 ${lib.importing.done}/${lib.importing.total}` : '正在打开…'}</span>
+          <span>
+            {lib.importing
+              ? `${t('app.importing')} ${lib.importing.done}/${lib.importing.total}`
+              : t('rd.opening')}
+          </span>
         </div>
       )}
       {toast.msg && <div className="m-toast">{toast.msg}</div>}

@@ -13,6 +13,7 @@ import {
   type SmbProfile,
 } from './smb';
 import { profileId, smbProfiles } from './smbStore';
+import { useT } from './i18n';
 
 function fmtSize(n: number): string {
   if (!n) return '';
@@ -30,6 +31,7 @@ const emptyLogin: Login = { user: '', pass: '', remember: true };
 type View = 'discover' | 'login' | 'browse';
 
 export function SmbSheet({ onClose, onImported }: { onClose: () => void; onImported: (count: number) => void }) {
+  const { t } = useT();
   const [view, setView] = useState<View>('discover');
   const [saved, setSaved] = useState<SmbProfile[]>(smbProfiles.get());
   const [found, setFound] = useState<SmbDiscovered[]>([]);
@@ -71,7 +73,7 @@ export function SmbSheet({ onClose, onImported }: { onClose: () => void; onImpor
 
   /** 列目录（首次连接、进子目录、返回上级） */
   const browse = useCallback(async (p: SmbProfile, dir: string) => {
-    setBusy('正在读取目录…');
+    setBusy(t('m.smbReadingDir'));
     setError(null);
     try {
       const list = await files.smbList(p, dir);
@@ -93,10 +95,10 @@ export function SmbSheet({ onClose, onImported }: { onClose: () => void; onImpor
   const signIn = async () => {
     const target = host ?? parseManual(manual);
     if (!target) {
-      setError('先点一台服务器，或直接输入它的地址');
+      setError(t('m.smbPickServer'));
       return;
     }
-    setBusy('正在登录…');
+    setBusy(t('m.smbLoggingIn'));
     setError(null);
     try {
       const hit = await files.smbAutoConfig(target.host, target.port, domain.trim(), login.user.trim(), login.pass);
@@ -157,7 +159,13 @@ export function SmbSheet({ onClose, onImported }: { onClose: () => void; onImpor
     const failed: string[] = [];
     try {
       for (const [i, e] of picked.entries()) {
-        setBusy(`正在拷贝 ${i + 1}/${picked.length}${picked.length > 1 ? ` · ${e.name}` : ''}`);
+        setBusy(
+          t('m.smbCopying', {
+            done: i + 1,
+            total: picked.length,
+            name: picked.length > 1 ? ` · ${e.name}` : '',
+          }),
+        );
         try {
           const local = await files.smbDownload(profile, joinPath(path, e.name), e.name);
           refs.push(local);
@@ -166,10 +174,10 @@ export function SmbSheet({ onClose, onImported }: { onClose: () => void; onImpor
         }
       }
       if (!refs.length) {
-        setError(`拷贝失败\n${failed.join('\n')}`);
+        setError(t('m.smbCopyFailed', { list: failed.join('\n') }));
         return;
       }
-      setBusy(`正在读取 ${refs.length} 本…`);
+      setBusy(t('m.smbReadingBooks', { n: refs.length }));
       const items = await mobileLibrary.importPicked(refs);
       const ok = items.filter((i) => !i.error).length;
       onImported(ok);
@@ -196,9 +204,9 @@ export function SmbSheet({ onClose, onImported }: { onClose: () => void; onImpor
       <div className="m-smb" onClick={(e) => e.stopPropagation()}>
         <div className="m-smb-head">
           <div className="m-smb-title">
-            {view === 'discover' ? '附近的 SMB 服务器' : view === 'login' ? target && serverLabel(target) : profile?.share}
+            {view === 'discover' ? t('m.smbNearby') : view === 'login' ? target && serverLabel(target) : profile?.share}
           </div>
-          <button className="m-icon" onClick={onClose} aria-label="关闭">
+          <button className="m-icon" onClick={onClose} aria-label={t('common.close')}>
             ✕
           </button>
         </div>
@@ -208,7 +216,7 @@ export function SmbSheet({ onClose, onImported }: { onClose: () => void; onImpor
             <div className="m-smb-list">
               {saved.length > 0 && (
                 <>
-                  <div className="m-dim">已保存{scanning ? '（正在搜索附近…）' : ''}</div>
+                  <div className="m-dim">{scanning ? t('m.smbSavedScanning') : t('m.smbSaved')}</div>
                   {saved.map((p) => (
                     <button key={p.id} className="m-smb-item" onClick={() => useSaved(p)}>
                       <span className="m-smb-icon">🔌</span>
@@ -217,13 +225,15 @@ export function SmbSheet({ onClose, onImported }: { onClose: () => void; onImpor
                         {p.host}
                         {p.port !== 445 ? `:${p.port}` : ''}/{p.share}
                       </span>
-                      <span className="m-dim small">{p.pass ? '' : '需密码'}</span>
+                      <span className="m-dim small">{p.pass ? '' : t('m.smbNeedsPass')}</span>
                     </button>
                   ))}
                 </>
               )}
 
-              <div className="m-dim">{scanning ? '正在搜索附近…' : found.length ? '在局域网里找到' : '没找到，可以手动输入地址'}</div>
+              <div className="m-dim">
+                {scanning ? t('m.smbScanning') : found.length ? t('m.smbFound') : t('m.smbNotFound')}
+              </div>
               {found.map((s) => (
                 <button key={`${s.host}:${s.port}`} className="m-smb-item" onClick={() => pickServer(s)}>
                   <span className="m-smb-icon">🖥</span>
@@ -236,14 +246,14 @@ export function SmbSheet({ onClose, onImported }: { onClose: () => void; onImpor
             <div className="m-smb-row">
               <input
                 className="m-input"
-                placeholder="或输入地址，如 192.168.1.10"
+                placeholder={t('m.smbAddressPlaceholder')}
                 value={manual}
                 onChange={(e) => setManual(e.target.value)}
                 autoCapitalize="off"
                 autoCorrect="off"
               />
               <button className="m-btn ghost" onClick={() => void scan()} disabled={scanning}>
-                {scanning ? '…' : '重搜'}
+                {scanning ? '…' : t('m.smbRescan')}
               </button>
             </div>
             {error && <div className="m-smb-error">{error}</div>}
@@ -258,7 +268,7 @@ export function SmbSheet({ onClose, onImported }: { onClose: () => void; onImpor
                   setView('login');
                 }}
               >
-                下一步
+                {t('m.smbNext')}
               </button>
             </div>
           </>
@@ -269,7 +279,7 @@ export function SmbSheet({ onClose, onImported }: { onClose: () => void; onImpor
             <div className="m-smb-row">
               <input
                 className="m-input"
-                placeholder="用户名（可空 = 匿名）"
+                placeholder={t('m.smbUserPlaceholder')}
                 value={login.user}
                 onChange={(e) => setLogin({ ...login, user: e.target.value })}
                 autoCapitalize="off"
@@ -279,7 +289,7 @@ export function SmbSheet({ onClose, onImported }: { onClose: () => void; onImpor
             <div className="m-smb-row">
               <input
                 className="m-input"
-                placeholder="密码"
+                placeholder={t('m.smbPassPlaceholder')}
                 type="password"
                 value={login.pass}
                 onChange={(e) => setLogin({ ...login, pass: e.target.value })}
@@ -291,14 +301,14 @@ export function SmbSheet({ onClose, onImported }: { onClose: () => void; onImpor
                 checked={login.remember}
                 onChange={(e) => setLogin({ ...login, remember: e.target.checked })}
               />
-              记住密码（保存在应用私有存储里）
+              {t('m.smbRemember')}
             </label>
             <details className="m-smb-advanced">
-              <summary>高级（一般不用管）</summary>
+              <summary>{t('m.smbAdvanced')}</summary>
               <div className="m-smb-row">
                 <input
                   className="m-input"
-                  placeholder="域 / 工作组（可选）"
+                  placeholder={t('m.smbDomainPlaceholder')}
                   value={domain}
                   onChange={(e) => setDomain(e.target.value)}
                   autoCapitalize="off"
@@ -309,10 +319,10 @@ export function SmbSheet({ onClose, onImported }: { onClose: () => void; onImpor
             {error && <div className="m-smb-error">{error}</div>}
             <div className="m-smb-actions">
               <button className="m-btn" onClick={() => void signIn()} disabled={!!busy}>
-                {busy ?? '登录'}
+                {busy ?? t('m.smbLogin')}
               </button>
               <button className="m-btn ghost" onClick={back}>
-                {profile ? '返回目录' : '换个服务器'}
+                {profile ? t('m.smbBackToDir') : t('m.smbOtherServer')}
               </button>
             </div>
           </>
@@ -325,13 +335,13 @@ export function SmbSheet({ onClose, onImported }: { onClose: () => void; onImpor
                 ↑
               </button>
               <span className="m-smb-cwd">{path || '/'}</span>
-              <button className="m-icon" title="换账号" onClick={() => setView('login')}>
+              <button className="m-icon" title={t('m.smbSwitchAccount')} onClick={() => setView('login')}>
                 ⚙
               </button>
             </div>
 
             <div className="m-smb-list">
-              {entries.length === 0 && !busy && <div className="m-smb-empty">这个目录是空的</div>}
+              {entries.length === 0 && !busy && <div className="m-smb-empty">{t('m.smbDirEmpty')}</div>}
               {entries.map((e) => {
                 const isBook = !e.dir && books.some((b) => b.name === e.name);
                 const on = sel.has(e.name);
@@ -369,10 +379,10 @@ export function SmbSheet({ onClose, onImported }: { onClose: () => void; onImpor
                 onClick={() => setSel(new Set(allSelected ? [] : books.map((b) => b.name)))}
                 disabled={!books.length}
               >
-                {allSelected ? '取消全选' : `全选书（${books.length}）`}
+                {allSelected ? t('m.smbDeselectAll') : t('m.smbSelectAll', { n: books.length })}
               </button>
               <button className="m-btn" onClick={() => void importSelected()} disabled={!sel.size || !!busy}>
-                {busy ?? (sel.size ? `导入 ${sel.size} 本` : '选择要导入的书')}
+                {busy ?? (sel.size ? t('m.smbImportN', { n: sel.size }) : t('m.smbPickBooks'))}
               </button>
             </div>
           </>

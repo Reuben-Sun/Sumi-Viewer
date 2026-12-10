@@ -1,12 +1,14 @@
 import { useMemo } from 'react';
 import { mobileLibrary, useMobileLibrary, type MobileItem } from './library';
 import { sortTrashed, splitTrash } from './tagfilter';
+import { useT } from './i18n';
 
 /**
  * 回收站：删除先到这里，文件与进度都还在；
  * 只有在这里「彻底删除」（或清空）才真的删掉文件与记录。
  */
 export function TrashView({ onClose }: { onClose: () => void }) {
+  const { t } = useT();
   const lib = useMobileLibrary();
   const trashed = useMemo(() => sortTrashed(splitTrash(lib.items).trashed), [lib.items]);
 
@@ -17,22 +19,22 @@ export function TrashView({ onClose }: { onClose: () => void }) {
 
   const empty = () => {
     if (!trashed.length) return;
-    if (!confirm(`清空回收站？\n共 ${trashed.length} 本，拷进本机的文件会被删除，无法恢复。`)) return;
+    if (!confirm(t('m.emptyTrashConfirm', { n: trashed.length }))) return;
     void mobileLibrary.emptyTrash();
   };
 
   return (
     <div className="m-settings m-trash">
       <header className="m-header m-set-header">
-        <button className="m-icon m-back" aria-label="返回" onClick={onClose}>
+        <button className="m-icon m-back" aria-label={t('common.back')} onClick={onClose}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M15 5l-7 7 7 7" />
           </svg>
         </button>
-        <div className="m-brand m-set-title">回收站</div>
+        <div className="m-brand m-set-title">{t('m.trash')}</div>
         {trashed.length > 0 && (
           <button className="m-set-action danger" onClick={empty}>
-            清空
+            {t('m.emptyTrash')}
           </button>
         )}
       </header>
@@ -41,8 +43,8 @@ export function TrashView({ onClose }: { onClose: () => void }) {
         {trashed.length === 0 ? (
           <div className="m-empty">
             <div className="m-empty-mark">墨</div>
-            <p>回收站是空的</p>
-            <p className="m-dim">长按书架上的书 → 移入回收站</p>
+            <p>{t('m.trashEmpty')}</p>
+            <p className="m-dim">{t('m.trashEmptyHint')}</p>
           </div>
         ) : (
           <ul className="m-trash-list">
@@ -51,21 +53,21 @@ export function TrashView({ onClose }: { onClose: () => void }) {
                 <div className="m-trash-main">
                   <div className="m-trash-title">{it.title}</div>
                   <div className="m-dim small">
-                    {it.kind.toUpperCase()} · {it.pageCount} 页
-                    {it.deletedAt ? ` · ${new Date(it.deletedAt).toLocaleDateString()} 删除` : ''}
+                    {it.kind.toUpperCase()} · {t('lib.pageCount', { n: it.pageCount })}
+                    {it.deletedAt ? ` · ${t('m.deletedOn', { date: new Date(it.deletedAt).toLocaleDateString() })}` : ''}
                   </div>
                 </div>
                 <button className="m-btn ghost" onClick={() => mobileLibrary.restore(it.id)}>
-                  恢复
+                  {t('m.restore')}
                 </button>
                 <button className="m-btn ghost danger" onClick={() => purgeOne(it)}>
-                  彻底删除
+                  {t('m.deleteForever')}
                 </button>
               </li>
             ))}
           </ul>
         )}
-        <p className="m-set-foot">在这里彻底删除前，书和阅读进度都还在；回收站不会计入书架。</p>
+        <p className="m-set-foot">{t('m.trashNote')}</p>
       </div>
     </div>
   );

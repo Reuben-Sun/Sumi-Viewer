@@ -11,6 +11,7 @@ const suites = [
   'desktop-folder-return',
   'desktop-rating',
   'desktop-i18n',
+  'mobile-i18n',
   'reader-edges',
   'quality-check',
   'theme-shots',
