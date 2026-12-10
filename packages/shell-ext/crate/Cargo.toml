@@ -1,6 +1,6 @@
 [package]
 name = "mcomic_shell"
-version = "0.4.1"
+version = "0.5.0"
 edition = "2021"
 description = "MCOMIC Windows Shell 扩展：缩略图 / 预览 / 属性（Rust + COM）"
 publish = false
