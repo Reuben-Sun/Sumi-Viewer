@@ -13,6 +13,10 @@
 | `06-language.png` | 三语界面：设置页与书架并排 |
 | `07-privacy.png` | 隐私：不联网、数据本机、隐私说明可审计 |
 
+README 里引用的是 `thumb/<lang>/*.webp`（宽 1400，约 70 KB，点击打开原图）——
+PNG 单张 2~3 MB，直接嵌进 GitHub README 首屏会很慢。缩略图由 `render-posters.mjs` 从 PNG 现生成，
+`--no-thumbs` 可以跳过。
+
 ## 目录
 
 - `scripts/posters/src/`：每张海报一个 HTML，`poster.css` 是共用样式，`strings.js` 是三语文案，

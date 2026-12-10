@@ -4,7 +4,7 @@
 
 **简体中文** · [English](README.en.md) · [日本語](README.ja.md) · [帮助](https://reuben-sun.github.io/Sumi-Viewer/zh-Hans/help.html) · [隐私说明](https://reuben-sun.github.io/Sumi-Viewer/zh-Hans/privacy.html) · [海报](docs/posters/zh-Hans)
 
-![总览](docs/posters/zh-Hans/01-hero.png)
+[![总览](docs/posters/thumb/zh-Hans/01-hero.webp)](docs/posters/zh-Hans/01-hero.png)
 
 ## 为什么用它
 
@@ -43,15 +43,15 @@
 
 | | |
 |---|---|
-| ![阅读](docs/posters/zh-Hans/02-reader.png) | **阅读**<br>单页 / 双页 / 条漫，自动识别右→左日漫方向，适配宽度或整页。书签与进度按页面 ID 记录，重排或替换图片后依然有效。读到本卷末尾会出现「读完了 · 下一卷」卡片，再翻一次才打开下一本。 |
-| ![资料库](docs/posters/zh-Hans/03-library.png) | **资料库**<br>监视文件夹自动扫描；文件被移动或改名，扫描时按 size + 指纹认回来。系列按卷号聚合，1–5 星评分可筛选排序，标签与备注随手可加。侧栏直接显示每个文件夹里有多少本。 |
-| ![编辑](docs/posters/zh-Hans/04-editor.png) | **编辑 MCOMIC**<br>拖拽排序、插入、替换、删除、设封面、反转页序，全部可撤销。导入即转码：CBZ / PDF / 图片文件夹 → 默认 WebP q92，黑白页在无损与有损之间择小保存。可导出为 CBZ 或图片文件夹。 |
-| ![深色](docs/posters/zh-Hans/05-dark.png) | **深色模式**<br>跟随系统外观，阅读器与资料库一起换，公式、代码、表格同步换色。 |
+| <a href="docs/posters/zh-Hans/02-reader.png"><img src="docs/posters/thumb/zh-Hans/02-reader.webp" alt="阅读" width="320"></a> | **阅读**<br>单页 / 双页 / 条漫，自动识别右→左日漫方向，适配宽度或整页。书签与进度按页面 ID 记录，重排或替换图片后依然有效。读到本卷末尾会出现「读完了 · 下一卷」卡片，再翻一次才打开下一本。 |
+| <a href="docs/posters/zh-Hans/03-library.png"><img src="docs/posters/thumb/zh-Hans/03-library.webp" alt="资料库" width="320"></a> | **资料库**<br>监视文件夹自动扫描；文件被移动或改名，扫描时按 size + 指纹认回来。系列按卷号聚合，1–5 星评分可筛选排序，标签与备注随手可加。侧栏直接显示每个文件夹里有多少本。 |
+| <a href="docs/posters/zh-Hans/04-editor.png"><img src="docs/posters/thumb/zh-Hans/04-editor.webp" alt="编辑" width="320"></a> | **编辑 MCOMIC**<br>拖拽排序、插入、替换、删除、设封面、反转页序，全部可撤销。导入即转码：CBZ / PDF / 图片文件夹 → 默认 WebP q92，黑白页在无损与有损之间择小保存。可导出为 CBZ 或图片文件夹。 |
+| <a href="docs/posters/zh-Hans/05-dark.png"><img src="docs/posters/thumb/zh-Hans/05-dark.webp" alt="深色" width="320"></a> | **深色模式**<br>跟随系统外观，阅读器与资料库一起换，公式、代码、表格同步换色。 |
 
 | | |
 |---|---|
-| ![三语](docs/posters/zh-Hans/06-language.png) | **三语界面**<br>简体中文 / English / 日本語，默认跟随系统语言。界面、菜单栏、帮助页面一起切，选择记在本地。 |
-| ![隐私](docs/posters/zh-Hans/07-privacy.png) | **隐私说明**<br>不联网、数据在本机、每条权限的用途都写清楚。设置 → 关于里一键打开。 |
+| <a href="docs/posters/zh-Hans/06-language.png"><img src="docs/posters/thumb/zh-Hans/06-language.webp" alt="三语" width="320"></a> | **三语界面**<br>简体中文 / English / 日本語，默认跟随系统语言。界面、菜单栏、帮助页面一起切，选择记在本地。 |
+| <a href="docs/posters/zh-Hans/07-privacy.png"><img src="docs/posters/thumb/zh-Hans/07-privacy.webp" alt="隐私" width="320"></a> | **隐私说明**<br>不联网、数据在本机、每条权限的用途都写清楚。设置 → 关于里一键打开。 |
 
 ## 平台
 

@@ -4,7 +4,7 @@ A comic / PDF reader and MCOMIC container editor.
 
 [简体中文](README.md) · **English** · [日本語](README.ja.md) · [Help](https://reuben-sun.github.io/Sumi-Viewer/en/help.html) · [Privacy](https://reuben-sun.github.io/Sumi-Viewer/en/privacy.html) · [Posters](docs/posters/en)
 
-![Overview](docs/posters/en/01-hero.png)
+[![Overview](docs/posters/thumb/en/01-hero.webp)](docs/posters/en/01-hero.png)
 
 ## Why it exists
 
@@ -48,15 +48,15 @@ permission, written to Apple's App Store conventions so it can be checked line b
 
 | | |
 |---|---|
-| ![Reading](docs/posters/en/02-reader.png) | **Reading**<br>Single, spread and webtoon modes, with automatic right-to-left manga direction and fit-width or fit-page. Bookmarks and progress are keyed by page ID, so they survive reordering and image replacement. At the end of a volume a "You're done · Next volume" card appears; one more page turn opens it. |
-| ![Library](docs/posters/en/03-library.png) | **Library**<br>Watched folders rescan automatically, and moved or renamed files are recognised by size plus fingerprint. Series are grouped by volume, ratings run 1–5 with filtering and sorting, and every folder shows how many books it holds. |
-| ![Editing](docs/posters/en/04-editor.png) | **Editing MCOMIC**<br>Drag to reorder, insert, replace, delete, set the cover, reverse page order — all undoable. Import converts as it goes: CBZ / PDF / image folders become WebP q92, with black-and-white pages keeping whichever of lossless or lossy is smaller. Export to CBZ or an image folder. |
-| ![Dark mode](docs/posters/en/05-dark.png) | **Dark mode**<br>Follows the system appearance; the reader and the library switch together. |
+| <a href="docs/posters/en/02-reader.png"><img src="docs/posters/thumb/en/02-reader.webp" alt="Reading" width="320"></a> | **Reading**<br>Single, spread and webtoon modes, with automatic right-to-left manga direction and fit-width or fit-page. Bookmarks and progress are keyed by page ID, so they survive reordering and image replacement. At the end of a volume a "You're done · Next volume" card appears; one more page turn opens it. |
+| <a href="docs/posters/en/03-library.png"><img src="docs/posters/thumb/en/03-library.webp" alt="Library" width="320"></a> | **Library**<br>Watched folders rescan automatically, and moved or renamed files are recognised by size plus fingerprint. Series are grouped by volume, ratings run 1–5 with filtering and sorting, and every folder shows how many books it holds. |
+| <a href="docs/posters/en/04-editor.png"><img src="docs/posters/thumb/en/04-editor.webp" alt="Editing" width="320"></a> | **Editing MCOMIC**<br>Drag to reorder, insert, replace, delete, set the cover, reverse page order — all undoable. Import converts as it goes: CBZ / PDF / image folders become WebP q92, with black-and-white pages keeping whichever of lossless or lossy is smaller. Export to CBZ or an image folder. |
+| <a href="docs/posters/en/05-dark.png"><img src="docs/posters/thumb/en/05-dark.webp" alt="Dark mode" width="320"></a> | **Dark mode**<br>Follows the system appearance; the reader and the library switch together. |
 
 | | |
 |---|---|
-| ![Three languages](docs/posters/en/06-language.png) | **Three languages**<br>简体中文 / English / 日本語, following the system language by default. The interface, the macOS menu bar and the help pages all switch together, and the choice is remembered. |
-| ![Privacy](docs/posters/en/07-privacy.png) | **Privacy notice**<br>Never online, data stays local, every permission explained. One click from Settings → About. |
+| <a href="docs/posters/en/06-language.png"><img src="docs/posters/thumb/en/06-language.webp" alt="Three languages" width="320"></a> | **Three languages**<br>简体中文 / English / 日本語, following the system language by default. The interface, the macOS menu bar and the help pages all switch together, and the choice is remembered. |
+| <a href="docs/posters/en/07-privacy.png"><img src="docs/posters/thumb/en/07-privacy.webp" alt="Privacy" width="320"></a> | **Privacy notice**<br>Never online, data stays local, every permission explained. One click from Settings → About. |
 
 ## Platforms
 

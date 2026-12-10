@@ -4,7 +4,7 @@
 
 [简体中文](README.md) · [English](README.en.md) · **日本語** · [ヘルプ](https://reuben-sun.github.io/Sumi-Viewer/ja/help.html) · [プライバシー](https://reuben-sun.github.io/Sumi-Viewer/ja/privacy.html) · [ポスター](docs/posters/ja)
 
-![概要](docs/posters/ja/01-hero.png)
+[![概要](docs/posters/thumb/ja/01-hero.webp)](docs/posters/ja/01-hero.png)
 
 ## なぜこれを使うのか
 
@@ -48,15 +48,15 @@ MCOMIC は自身の `meta.tags` に（追記のみの高速保存）、その他
 
 | | |
 |---|---|
-| ![読書](docs/posters/ja/02-reader.png) | **読書**<br>単ページ / 見開き / 縦スクロール、右→左の漫画方向を自動判別、幅合わせとページ全体。しおりと進捗はページ ID で記録するため、並べ替えや画像の差し替え後も有効です。巻の終わりには「読了 · 次の巻」カードが出て、もう一度ページを送ると開きます。 |
-| ![ライブラリ](docs/posters/ja/03-library.png) | **ライブラリ**<br>監視フォルダーは自動で再スキャン。移動や名前の変更もサイズと指紋で見つけ直します。シリーズは巻号順にまとまり、星 1〜5 の評価は絞り込みと並べ替えに対応。フォルダーごとの冊数もサイドバーに出ます。 |
-| ![編集](docs/posters/ja/04-editor.png) | **MCOMIC の編集**<br>ドラッグでの並べ替え、挿入、差し替え、削除、表紙の設定、ページ順の反転はすべて取り消せます。読み込み時に変換：CBZ / PDF / 画像フォルダーは WebP q92 に、白黒ページは可逆と非可逆の小さい方を保存。CBZ や画像フォルダーへの書き出しも可能です。 |
-| ![ダーク](docs/posters/ja/05-dark.png) | **ダークモード**<br>システムの外観に合わせて、リーダーとライブラリが一緒に切り替わります。 |
+| <a href="docs/posters/ja/02-reader.png"><img src="docs/posters/thumb/ja/02-reader.webp" alt="読書" width="320"></a> | **読書**<br>単ページ / 見開き / 縦スクロール、右→左の漫画方向を自動判別、幅合わせとページ全体。しおりと進捗はページ ID で記録するため、並べ替えや画像の差し替え後も有効です。巻の終わりには「読了 · 次の巻」カードが出て、もう一度ページを送ると開きます。 |
+| <a href="docs/posters/ja/03-library.png"><img src="docs/posters/thumb/ja/03-library.webp" alt="ライブラリ" width="320"></a> | **ライブラリ**<br>監視フォルダーは自動で再スキャン。移動や名前の変更もサイズと指紋で見つけ直します。シリーズは巻号順にまとまり、星 1〜5 の評価は絞り込みと並べ替えに対応。フォルダーごとの冊数もサイドバーに出ます。 |
+| <a href="docs/posters/ja/04-editor.png"><img src="docs/posters/thumb/ja/04-editor.webp" alt="編集" width="320"></a> | **MCOMIC の編集**<br>ドラッグでの並べ替え、挿入、差し替え、削除、表紙の設定、ページ順の反転はすべて取り消せます。読み込み時に変換：CBZ / PDF / 画像フォルダーは WebP q92 に、白黒ページは可逆と非可逆の小さい方を保存。CBZ や画像フォルダーへの書き出しも可能です。 |
+| <a href="docs/posters/ja/05-dark.png"><img src="docs/posters/thumb/ja/05-dark.webp" alt="ダーク" width="320"></a> | **ダークモード**<br>システムの外観に合わせて、リーダーとライブラリが一緒に切り替わります。 |
 
 | | |
 |---|---|
-| ![3 言語](docs/posters/ja/06-language.png) | **3 言語の画面**<br>简体中文 / English / 日本語。既定ではシステムの言語に従います。画面・macOS のメニューバー・ヘルプも一緒に切り替わり、選択は保存されます。 |
-| ![プライバシー](docs/posters/ja/07-privacy.png) | **プライバシー**<br>外部に接続せず、データは端末内、各権限の用途も明記。設定 → このアプリについて から開けます。 |
+| <a href="docs/posters/ja/06-language.png"><img src="docs/posters/thumb/ja/06-language.webp" alt="3 言語" width="320"></a> | **3 言語の画面**<br>简体中文 / English / 日本語。既定ではシステムの言語に従います。画面・macOS のメニューバー・ヘルプも一緒に切り替わり、選択は保存されます。 |
+| <a href="docs/posters/ja/07-privacy.png"><img src="docs/posters/thumb/ja/07-privacy.webp" alt="プライバシー" width="320"></a> | **プライバシー**<br>外部に接続せず、データは端末内、各権限の用途も明記。設定 → このアプリについて から開けます。 |
 
 ## 対応プラットフォーム
 

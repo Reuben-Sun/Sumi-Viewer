@@ -41,8 +41,8 @@ for (const [page, src] of Object.entries(html)) {
     // 海报图在 docs/posters，不在 website
     const mapped = (() => {
       const abs = join(dir, rel).replace(/\\/g, '/').replace(/^\.\//, '');
-      const m = /(?:^|\/)posters\/(zh-Hans|en|ja)\/([^/]+)$/.exec(abs);
-      return m ? join(resolve('docs/posters'), m[1], m[2]) : null;
+      const m = /(?:^|\/)posters\/(?:(thumb)\/)?(zh-Hans|en|ja)\/([^/]+)$/.exec(abs);
+      return m ? join(resolve('docs/posters'), m[1] ? 'thumb' : '', m[2], m[3]) : null;
     })();
     if (!existsSync(direct) && !(mapped && existsSync(mapped))) broken.push(`${page} → ${url}`);
   }
@@ -80,8 +80,10 @@ check(/lang="ja"/.test(html['ja/help.html']), '日文页 lang 属性正确');
 const resolveFile = (rel) => {
   const direct = join(ROOT, rel);
   if (existsSync(direct)) return direct;
-  const m = /^posters\/(zh-Hans|en|ja)\/([^/]+)$/.exec(rel.replace(/^\/+/, ''));
-  return m ? join(resolve('docs/posters'), m[1], m[2]) : null;
+  const clean = rel.replace(/^\/+/, '');
+  // posters/<lang>/<file> 与 posters/thumb/<lang>/<file> 都来自 docs/posters
+  const m = /^posters\/(?:(thumb)\/)?(zh-Hans|en|ja)\/([^/]+)$/.exec(clean);
+  return m ? join(resolve('docs/posters'), m[1] ? 'thumb' : '', m[2], m[3]) : null;
 };
 
 const server = createServer((req, res) => {
