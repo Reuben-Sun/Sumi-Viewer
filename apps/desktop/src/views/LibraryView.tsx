@@ -13,6 +13,7 @@ import { Menu, useMenu } from '../ui/Menu';
 import { ShellExtPanel } from './ShellExtPanel';
 import { useTheme, theme, type ThemeMode } from '../lib/theme';
 import { i18n, LANGS, LANG_NAMES, useT } from '../lib/i18n';
+import { HELP_EMAIL, helpUrl, mailtoUrl, privacyUrl, REPO_URL } from '../lib/site';
 import {
   loadCollapsed,
   sameFilter,
@@ -1134,8 +1135,13 @@ const THEME_SWATCH: Record<ThemeMode, [string, string, string]> = {
 function SettingsDialog({ onClose }: { onClose: () => void }) {
   const data = useLibrary();
   const mode = useTheme();
-  const { t } = useT();
+  const { t, lang } = useT();
   const langPref = i18n.pref;
+  const [version, setVersion] = useState('');
+  useEffect(() => {
+    void sumi.app.info().then((i) => setVersion(i.version));
+  }, []);
+  const open = (url: string) => void sumi.shell.external(url);
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="dialog" onClick={(e) => e.stopPropagation()}>
@@ -1178,6 +1184,38 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
         <p className="dim small">{t('set.showStarsNote')}</p>
         <div className="dialog-section">{t('set.importSection')}</div>
         <EncodeSettings value={data.encode} onChange={(encode) => library.update((d) => ({ ...d, encode }))} />
+        <div className="dialog-section">{t('about.section')}</div>
+        <div className="about-list">
+          <button className="about-row" onClick={() => open(helpUrl(lang))}>
+            <span className="about-row-main">
+              <span className="about-row-title">{t('about.help')}</span>
+              <span className="about-row-sub">{t('about.helpSub')}</span>
+            </span>
+            {Ico.external}
+          </button>
+          <button className="about-row" onClick={() => open(privacyUrl(lang))}>
+            <span className="about-row-main">
+              <span className="about-row-title">{t('about.privacy')}</span>
+              <span className="about-row-sub">{t('about.privacySub')}</span>
+            </span>
+            {Ico.external}
+          </button>
+          <button className="about-row" onClick={() => open(mailtoUrl)}>
+            <span className="about-row-main">
+              <span className="about-row-title">{t('about.contact')}</span>
+              <span className="about-row-sub">{HELP_EMAIL}</span>
+            </span>
+            {Ico.external}
+          </button>
+          <button className="about-row" onClick={() => open(REPO_URL)}>
+            <span className="about-row-main">
+              <span className="about-row-title">{t('about.homepage')}</span>
+              <span className="about-row-sub">{REPO_URL.replace('https://', '')}</span>
+            </span>
+            {Ico.external}
+          </button>
+        </div>
+        <p className="dim small">{t('about.version', { v: version || '—' })}</p>
         <div className="row end">
           <button className="btn" onClick={() => library.update((d) => ({ ...d, encode: DEFAULT_ENCODE }))}>
             {t('set.resetDefault')}

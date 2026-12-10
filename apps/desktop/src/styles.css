@@ -1816,3 +1816,53 @@ table.kv {
   background: var(--accent-muted);
   color: var(--fg);
 }
+
+/* ───────────── 关于（设置页底部） ───────────── */
+.about-list {
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+.about-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-5);
+  width: 100%;
+  padding: var(--sp-5) var(--sp-5);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease);
+}
+.about-row:last-child {
+  border-bottom: 0;
+}
+.about-row:hover {
+  background: var(--surface-hover);
+}
+.about-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.about-row-title {
+  font-size: var(--fs-md);
+  color: var(--fg);
+}
+.about-row-sub {
+  font-size: var(--fs-sm);
+  color: var(--fg-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.about-row svg {
+  flex: none;
+  opacity: 0.45;
+}

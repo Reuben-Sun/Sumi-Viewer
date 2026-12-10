@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>プライバシー · Sumi Viewer</title>
+    <meta name="description" content="Sumi Viewer のプライバシーについて：収集も送信もアカウントもありません。" />
+    <link rel="icon" href="../assets/icon.png" />
+    <link rel="stylesheet" href="../assets/style.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="site">
+        <span class="mark">墨</span>
+        <span class="brand">Sumi Viewer</span>
+        <span class="spacer"></span>
+        <nav class="langs">
+          <a href="../zh-Hans/privacy.html">简体中文</a>
+          <a href="../en/privacy.html">English</a>
+          <a href="privacy.html" aria-current="true">日本語</a>
+        </nav>
+      </header>
+
+      <h1>プライバシー</h1>
+      <p class="sub">最終更新：2026-12-10 · デスクトップ版と Android 版の Sumi Viewer が対象です</p>
+
+      <div class="card note">
+        <div class="title">ひとことで</div>
+        <p>
+          Sumi Viewer はすべての処理を端末内で行うリーダー兼エディターです。サーバーもアカウントもなく、
+          <strong>データを収集せず、送信もしません</strong>。解析・追跡・広告の類も一切ありません。
+        </p>
+      </div>
+
+      <h2>1. 収集しないもの</h2>
+      <ul>
+        <li>個人情報（氏名・メール・電話番号・端末識別子）は収集しません。</li>
+        <li>コミックのファイル、表紙、タグ、評価、読書の進捗、メモには触れません。</li>
+        <li>利用統計、クラッシュレポート、A/B テスト、広告は行いません。</li>
+        <li>クリップボードの読み取り、連絡先へのアクセス、位置情報の取得は行いません。</li>
+      </ul>
+      <p>ログインなしで全機能が使え、「クラウド本棚」のようなものは存在しません。</p>
+
+      <h2>2. データの保存場所</h2>
+      <p>すべてのデータはお使いの端末内にのみ保存され、本人以外はアクセスできません。</p>
+
+      <h3>デスクトップ版（macOS / Windows）</h3>
+      <table>
+        <tr><th>内容</th><th>場所</th></tr>
+        <tr>
+          <td>ライブラリの索引（本・タグ・評価・進捗・メモ・監視フォルダー）</td>
+          <td>アプリのデータフォルダー内の <code>library.json</code></td>
+        </tr>
+        <tr><td>表紙サムネイルのキャッシュ</td><td>同じフォルダー内の <code>thumbs/</code></td></tr>
+        <tr><td>表示設定（テーマ・言語・サムネイルの大きさ）</td><td>アプリのローカルストレージ</td></tr>
+        <tr>
+          <td>タグの書き戻し</td>
+          <td>
+            MCOMIC は自身の <code>meta.tags</code> に、その他の形式は同じフォルダーの
+            <code>&lt;ファイル名&gt;.sumi.json</code> に書き込みます
+          </td>
+        </tr>
+      </table>
+      <p>
+        データフォルダーの正確な場所は OS が決めます（macOS は <code>~/Library/Application Support/</code>、
+        Windows は <code>%APPDATA%</code>）。実際のパスは設定画面で確認できます。
+      </p>
+
+      <h3>Android 版</h3>
+      <table>
+        <tr><th>内容</th><th>場所</th></tr>
+        <tr><td>本棚の索引・読書の進捗・タグ・評価・パターンロック</td><td>アプリ専用のローカルデータベース（IndexedDB）</td></tr>
+        <tr><td>他のアプリから読み込んだ本のコピー</td><td>アプリ専用フォルダー</td></tr>
+        <tr><td>表紙サムネイル</td><td>アプリ専用フォルダー</td></tr>
+        <tr><td>SMB サーバーのアドレスと認証情報</td><td>アプリ専用領域（このアプリのみ読み取り可能）</td></tr>
+      </table>
+      <p>「アプリ専用」は他のアプリから読み取れないという意味です。アンインストールするとこれらも削除されます。</p>
+
+      <h2>3. ネットワーク通信</h2>
+      <p>
+        アプリが<strong>自発的にインターネットへ接続することはありません</strong>。通信が発生するのは次の 2 つの場合だけで、
+        いずれも利用者が明示的に行った操作に限られます。
+      </p>
+      <ul>
+        <li>
+          <strong>SMB による LAN 内の読み込み（Android 版）</strong>：追加したサーバーとのみ通信し、
+          フォルダーの一覧取得・ファイルの読み込み・LAN 内の検出（mDNS / NetBIOS ブロードキャスト）を行います。
+          第三者を経由しません。
+        </li>
+        <li>
+          <strong>ヘルプ／プライバシーページを開く場合</strong>：システムのブラウザーで本サイトを開きます。
+          この部分はブラウザーのプライバシー設定に従います。
+        </li>
+      </ul>
+      <p>自動更新・リモート設定・プッシュ通知はありません。</p>
+
+      <h2>4. Android の権限</h2>
+      <table>
+        <tr><th>権限</th><th>用途</th></tr>
+        <tr><td>インターネット</td><td>利用者が追加した SMB サーバーへの接続のみ</td></tr>
+        <tr><td>ネットワーク／Wi-Fi の状態・マルチキャスト</td><td>LAN 内の SMB サーバー検出。オフライン時は使いません</td></tr>
+        <tr><td>振動</td><td>長押しなどの触覚フィードバック</td></tr>
+        <tr><td>選択したファイルの読み取り</td><td>システムのファイル選択画面で許可された本のみ</td></tr>
+      </table>
+      <p>位置情報・カメラ・マイク・連絡先・SMS の権限は要求しません。</p>
+
+      <h2>5. 子どものプライバシー</h2>
+      <p>本アプリは子どもを含め、誰からもいかなる情報も収集しません。</p>
+
+      <h2>6. サードパーティ製コンポーネント</h2>
+      <p>
+        PDF の描画には pdf.js（Apache-2.0）を端末内で使用しており、ファイルがサーバーへ送られることはありません。
+        Android 版の SMB 対応は jcifs-ng（LGPL-2.1）によります。いずれも解析・追跡のコードを含みません。
+      </p>
+
+      <h2>7. 利用者の管理</h2>
+      <ul>
+        <li>アプリ内でいつでも本の削除、ゴミ箱の空化、表紙キャッシュの削除ができます。</li>
+        <li>デスクトップ版はデータフォルダーを削除すれば索引を完全に消せます（コミックのファイルは残ります）。</li>
+        <li>アンインストールするとアプリ専用のデータはすべて削除されます。</li>
+      </ul>
+
+      <h2>8. 変更と連絡先</h2>
+      <p>
+        本ポリシーに重要な変更がある場合は、上部の日付を更新しアプリ内でもお知らせします。
+        プライバシーに関するご質問・ご要望・苦情は
+        <a href="mailto:2824016820@qq.com">2824016820@qq.com</a> までお送りください。合理的な期間内に返信します。
+      </p>
+
+      <footer class="site">
+        <a href="help.html">ヘルプ</a>
+        <a href="../zh-Hans/privacy.html">简体中文</a>
+        <a href="../en/privacy.html">English</a>
+        <a href="https://github.com/Reuben-Sun/Sumi-Viewer">GitHub</a>
+        <a href="mailto:2824016820@qq.com">2824016820@qq.com</a>
+      </footer>
+    </div>
+  </body>
+</html>

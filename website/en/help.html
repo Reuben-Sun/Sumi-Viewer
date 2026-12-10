@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Help · Sumi Viewer</title>
+    <meta name="description" content="Sumi Viewer help: importing, reading, editing, ratings, encoding and FAQ." />
+    <link rel="icon" href="../assets/icon.png" />
+    <link rel="stylesheet" href="../assets/style.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="site">
+        <span class="mark">墨</span>
+        <span class="brand">Sumi Viewer</span>
+        <span class="spacer"></span>
+        <nav class="langs">
+          <a href="../zh-Hans/help.html">简体中文</a>
+          <a href="help.html" aria-current="true">English</a>
+          <a href="../ja/help.html">日本語</a>
+        </nav>
+      </header>
+
+      <h1>Help</h1>
+      <p class="sub">Reading, editing, importing and troubleshooting</p>
+
+      <div class="toc">
+        <a href="#start">Getting started</a>
+        <a href="#read">Reading</a>
+        <a href="#library">Library</a>
+        <a href="#edit">Editing MCOMIC</a>
+        <a href="#encode">Encoding and size</a>
+        <a href="#mobile">Android</a>
+        <a href="#faq">FAQ</a>
+        <a href="#contact">Contact</a>
+      </div>
+
+      <h2 id="start">Getting started</h2>
+      <ol>
+        <li>Drop <code>.mcomic</code> / <code>.pdf</code> / <code>.cbz</code> files into the window, or use "New comic → From image folder…".</li>
+        <li>You can also "Add folder": later scans pick up the books inside without importing them again.</li>
+        <li>Double-click a card to read; right-click (or select and press <kbd>Enter</kbd>) to edit, favorite or rate.</li>
+      </ol>
+      <div class="card note">
+        <p>
+          Dropping a <code>.zip</code> / <code>.cbz</code> converts it to MCOMIC by default and leaves the
+          original archive untouched. Hold <kbd>Shift</kbd> while dropping to skip conversion and keep
+          the archive as a book.
+        </p>
+      </div>
+
+      <h2 id="read">Reading</h2>
+      <table>
+        <tr><th>Action</th><th>What it does</th></tr>
+        <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Previous / next page (swapped automatically for right-to-left manga)</td></tr>
+        <tr><td>Wheel</td><td>Turn pages; hold <kbd>Ctrl</kbd> / <kbd>⌘</kbd> to zoom</td></tr>
+        <tr><td>Drag</td><td>Pan while zoomed in</td></tr>
+        <tr><td><kbd>F</kbd> / <kbd>Esc</kbd></td><td>Fullscreen / exit</td></tr>
+        <tr><td>Space</td><td>Next page</td></tr>
+      </table>
+      <p>
+        The top bar switches between <strong>Auto / Single / Spread / Webtoon</strong>, flips the reading
+        direction, fits width or page, and toggles a bookmark. Spread mode pairs facing pages so there is
+        no gap between them.
+      </p>
+      <p>
+        At the last page a "You're done · Next volume" card appears. You need one more page turn (or a
+        click) to open the next book — that two-step confirmation keeps a burst of page turns from
+        running into the next volume.
+      </p>
+
+      <h2 id="library">Library</h2>
+      <h3>Ratings and filtering</h3>
+      <p>
+        Select a book and click the stars in the details panel to rate it 1–5; click the same star again
+        to clear the rating. With several books selected you can rate them all at once (the stars show the
+        shared rating, or "Mixed ratings" when they differ). The "Ratings" group in the sidebar filters by
+        stars, and the sort menu has a "Rating" entry (highest first, unrated last).
+      </p>
+      <p>
+        Star ratings are hidden under the covers by default — they live in the details panel. To show them,
+        turn on "Settings → Library → Show star ratings under covers".
+      </p>
+
+      <h3>Tags</h3>
+      <p>
+        Tags in the details panel live in the library only. "Write back" puts them into the file: MCOMIC
+        stores them in its own <code>meta.tags</code> (a fast append), other formats get a
+        <code>&lt;name&gt;.sumi.json</code> next to the file. That way tags travel with the file to another
+        machine, or survive a lost index.
+      </p>
+
+      <h3>Folder counts and series</h3>
+      <p>
+        Each folder in the sidebar shows how many books it holds (subfolders included). Books in the same
+        series are grouped under "Series" and ordered by volume.
+      </p>
+
+      <h2 id="edit">Editing MCOMIC</h2>
+      <p>Only <code>.mcomic</code> can be edited; for other formats use "Convert to MCOMIC…" in the context menu.</p>
+      <ul>
+        <li>The thumbnail grid supports multi-select, drag to reorder, <kbd>Del</kbd>, insert, replace, set cover and reverse page order.</li>
+        <li>Replacing an image <strong>keeps the page ID</strong>, so bookmarks and reading progress stay valid.</li>
+        <li>Saving is a "fast save": changes are appended and the header is rotated rather than rewriting the whole file, so even a power cut can fall back to the previous complete version.</li>
+        <li>As changes pile up the file grows; the status bar offers to "Compact", which rewrites the file and drops history.</li>
+        <li>Export to CBZ or an image folder is available too.</li>
+      </ul>
+
+      <h2 id="encode">Encoding and size</h2>
+      <p>Images are encoded with the current settings on import; the default is WebP quality 92:</p>
+      <table>
+        <tr><th>Preset</th><th>Best for</th></tr>
+        <tr><td>Lossless 100</td><td>Pixel-identical to the original; about 1.7× the size of q92 (more for photos)</td></tr>
+        <tr><td>Very high 92 (default)</td><td>Noticeably cleaner color and thin lines, only ~10–15% larger than High</td></tr>
+        <tr><td>High 88</td><td>More space saved, slight loss in thin lines</td></tr>
+        <tr><td>Balanced 82</td><td>Favors size</td></tr>
+        <tr><td>Small 68</td><td>Visible artifacts; for transfer only</td></tr>
+      </table>
+      <p>
+        Images already in the target format are not re-encoded, and the original is kept if re-encoding
+        makes it larger. In lossy mode, black-and-white pages still keep whichever of lossy/lossless is smaller.
+      </p>
+
+      <h2 id="mobile">Android</h2>
+      <ul>
+        <li>Import from a file manager or another app (Share / Open with), and read over SMB on your LAN.</li>
+        <li>Books imported from elsewhere are copied into the app folder so they work offline; the copy is deleted when you remove the book from the shelf.</li>
+        <li>The pattern lock stores only a salted hash, never the pattern itself. If you forget it, the only way out is clearing the app data (your library goes with it).</li>
+        <li>"Settings → Storage" shows what is taking space and can clear the cover cache or unused copies.</li>
+      </ul>
+
+      <h2 id="faq">FAQ</h2>
+
+      <h3>A file is marked "Missing"</h3>
+      <p>
+        It was moved or deleted. Open "Missing files" in the sidebar to see which ones, put them back and
+        run "Rescan folders". If the same content was moved, the scan recognizes it by fingerprint.
+      </p>
+
+      <h3>Why does macOS say the developer cannot be verified?</h3>
+      <p>
+        The current build is ad-hoc signed and not notarized by Apple. For the first launch, right-click →
+        Open, or allow it under "System Settings → Privacy &amp; Security". On Windows, if SmartScreen
+        blocks it, choose "More info → Run anyway".
+      </p>
+
+      <h3>No thumbnails in Windows Explorer</h3>
+      <p>
+        Open "Settings → Windows integration" and click "Enable Explorer thumbnails and preview". If they
+        still do not show, restart Explorer or sign in again.
+      </p>
+
+      <h3>Is there an iPad version?</h3>
+      <p>iPadOS is still planned. The Android app is fully usable today.</p>
+
+      <h3>Are my books uploaded anywhere?</h3>
+      <p>No. See the <a href="privacy.html">privacy notice</a>: the app does not go online and collects nothing; everything stays on your device.</p>
+
+      <h2 id="contact">Contact</h2>
+      <div class="card">
+        <div class="title">Feedback and support</div>
+        <p>
+          Email <a href="mailto:2824016820@qq.com">2824016820@qq.com</a>, or ask on
+          <a href="https://github.com/Reuben-Sun/Sumi-Viewer/issues">GitHub Issues</a>.
+        </p>
+        <p>When reporting a problem, include your OS and app version (shown in Settings), the file format and the steps to reproduce. A screenshot helps.</p>
+      </div>
+
+      <footer class="site">
+        <a href="privacy.html">Privacy</a>
+        <a href="../zh-Hans/help.html">简体中文</a>
+        <a href="../ja/help.html">日本語</a>
+        <a href="https://github.com/Reuben-Sun/Sumi-Viewer">GitHub</a>
+        <a href="mailto:2824016820@qq.com">2824016820@qq.com</a>
+      </footer>
+    </div>
+  </body>
+</html>

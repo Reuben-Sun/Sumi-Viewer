@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sumi Viewer</title>
+    <meta name="description" content="Sumi Viewer — 漫画 / PDF 阅读器与 MCOMIC 编辑器。" />
+    <link rel="icon" href="assets/icon.png" />
+    <link rel="stylesheet" href="assets/style.css" />
+    <script>
+      // 首页按系统语言跳转一次（帮助/隐私页各自有语言切换，不跳）
+      (function () {
+        var key = 'sumi.site.lang';
+        try {
+          if (sessionStorage.getItem(key)) return;
+          sessionStorage.setItem(key, '1');
+        } catch (e) {}
+        var langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+        for (var i = 0; i < langs.length; i++) {
+          var t = String(langs[i] || '').toLowerCase();
+          if (t.indexOf('ja') === 0) return (location.replace('ja/help.html'));
+          if (t.indexOf('zh') === 0) {
+            if (/hant|tw|hk|mo/.test(t)) continue;
+            return location.replace('zh-Hans/help.html');
+          }
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="hero">
+        <img src="assets/icon.png" alt="" />
+        <h1>Sumi Viewer</h1>
+        <p>漫画 / PDF 阅读器与 MCOMIC 编辑器。完全在本机运行，不收集任何数据。</p>
+      </div>
+
+      <div class="cards">
+        <a class="tile" href="zh-Hans/help.html">
+          <div class="t">帮助 · 简体中文</div>
+          <div class="d">导入、阅读、编辑、评分、编码与常见问题</div>
+        </a>
+        <a class="tile" href="zh-Hans/privacy.html">
+          <div class="t">隐私说明 · 简体中文</div>
+          <div class="d">数据存在哪里、权限用途、网络访问</div>
+        </a>
+        <a class="tile" href="en/help.html">
+          <div class="t">Help · English</div>
+          <div class="d">Importing, reading, editing, ratings and FAQ</div>
+        </a>
+        <a class="tile" href="en/privacy.html">
+          <div class="t">Privacy · English</div>
+          <div class="d">Where data lives, permissions, network access</div>
+        </a>
+        <a class="tile" href="ja/help.html">
+          <div class="t">ヘルプ · 日本語</div>
+          <div class="d">読み込み・読書・編集・評価・よくある質問</div>
+        </a>
+        <a class="tile" href="ja/privacy.html">
+          <div class="t">プライバシー · 日本語</div>
+          <div class="d">保存場所・権限・ネットワーク通信</div>
+        </a>
+      </div>
+
+      <div class="meta-list">
+        <div><span>联系方式</span><span><a href="mailto:2824016820@qq.com">2824016820@qq.com</a></span></div>
+        <div><span>平台</span><span>macOS · Windows · Android（iPadOS 计划中）</span></div>
+        <div><span>格式</span><span><code>.mcomic</code> · <code>.pdf</code> · <code>.cbz</code> · 单张图片</span></div>
+        <div><span>源代码</span><span><a href="https://github.com/Reuben-Sun/Sumi-Viewer">github.com/Reuben-Sun/Sumi-Viewer</a></span></div>
+      </div>
+    </div>
+  </body>
+</html>

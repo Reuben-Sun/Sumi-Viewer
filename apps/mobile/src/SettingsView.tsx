@@ -3,6 +3,7 @@ import { App as CapApp } from '@capacitor/app';
 import { brightnessToPercent, percentToBrightness, MIN_BRIGHTNESS_PERCENT } from './brightness';
 import { errText } from './err';
 import { i18n, LANGS, LANG_NAMES, useT, type MessageKey } from './i18n';
+import { HELP_EMAIL, helpUrl, mailtoUrl, privacyUrl, REPO_URL } from './site';
 import { files } from './platform';
 import { mobileLibrary, useMobileLibrary, type SortKey } from './library';
 import { smbProfiles } from './smbStore';
@@ -73,7 +74,7 @@ function Back({ onClick }: { onClick: () => void }) {
 }
 
 /** 可点的一行：标题 + 副标题 + 右侧摘要 + 箭头 */
-function LinkRow({ title, sub, value, onClick }: { title: string; sub?: string; value?: string; onClick: () => void }) {
+function LinkRow({ title, sub, value, onClick }: { title: string; sub?: string; value?: string | null; onClick: () => void }) {
   return (
     <button className="m-set-item" onClick={onClick}>
       <span className="m-set-item-main">
@@ -123,7 +124,7 @@ export function SettingsView({
   /** 系统返回键：App 递增这个数，二级页就返回上一级，根页才关闭 */
   backSignal: number;
 }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const lib = useMobileLibrary();
   const lock = useLock();
   const info = useAppInfo();
@@ -569,16 +570,34 @@ export function SettingsView({
                 <span className="m-set-item-value">{info.platform}</span>
               </Row>
               <Row title={t('m.formats')} sub={t('m.formatsValue')} />
+              <LinkRow
+                title={t('about.help')}
+                sub={t('about.helpSub')}
+                value={null}
+                onClick={() => window.open(helpUrl(lang), '_blank', 'noreferrer')}
+              />
+              <LinkRow
+                title={t('about.privacy')}
+                sub={t('about.privacySub')}
+                value={null}
+                onClick={() => window.open(privacyUrl(lang), '_blank', 'noreferrer')}
+              />
+              <LinkRow
+                title={t('about.contact')}
+                sub={HELP_EMAIL}
+                value={null}
+                onClick={() => window.open(mailtoUrl, '_blank', 'noreferrer')}
+              />
               <Row title={t('m.license')}>
                 <span className="m-set-item-value">MIT</span>
               </Row>
               <button
                 className="m-set-item"
-                onClick={() => window.open('https://github.com/Reuben-Sun/Sumi-Viewer', '_blank', 'noreferrer')}
+                onClick={() => window.open(REPO_URL, '_blank', 'noreferrer')}
               >
                 <span className="m-set-item-main">
-                  <span className="m-set-item-title">{t('m.projectHome')}</span>
-                  <span className="m-set-item-sub">github.com/Reuben-Sun/Sumi-Viewer</span>
+                  <span className="m-set-item-title">{t('about.homepage')}</span>
+                  <span className="m-set-item-sub">{REPO_URL.replace('https://', '')}</span>
                 </span>
                 <Chevron />
               </button>

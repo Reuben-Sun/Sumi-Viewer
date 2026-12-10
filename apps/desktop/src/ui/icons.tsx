@@ -30,5 +30,6 @@ export const Ico = {
   more: I(<><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>),
   check: I(<path d="M5 12l5 5 9-10" />),
   reverse: I(<><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4" /></>),
+  external: I(<><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5" /></>),
   shield: I(<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />),
 };

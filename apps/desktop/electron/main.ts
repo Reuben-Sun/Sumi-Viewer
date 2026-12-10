@@ -235,6 +235,11 @@ function registerIpc() {
   });
   ipcMain.handle('dialog:message', async (_e, o: Electron.MessageBoxOptions) => (await dialog.showMessageBox(win!, o)).response);
   ipcMain.handle('shell:show', (_e, p: string) => shell.showItemInFolder(p));
+  // 只用系统浏览器打开文档站 / 邮件 / Issues 这类固定外链（渲染进程不能自由发起导航）
+  ipcMain.handle('shell:external', async (_e, url: string) => {
+    if (!/^(https:\/\/|mailto:)/.test(url)) throw new Error(`拒绝打开：${url}`);
+    await shell.openExternal(url);
+  });
   ipcMain.handle('shell:open', (_e, p: string) => shell.openPath(p));
 
   // 库与缩略图缓存（userData）

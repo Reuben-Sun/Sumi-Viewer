@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>隐私说明 · Sumi Viewer</title>
+    <meta name="description" content="Sumi Viewer 的隐私说明：不收集、不上传、不需要账号。" />
+    <link rel="icon" href="../assets/icon.png" />
+    <link rel="stylesheet" href="../assets/style.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="site">
+        <span class="mark">墨</span>
+        <span class="brand">Sumi Viewer</span>
+        <span class="spacer"></span>
+        <nav class="langs">
+          <a href="privacy.html" aria-current="true">简体中文</a>
+          <a href="../en/privacy.html">English</a>
+          <a href="../ja/privacy.html">日本語</a>
+        </nav>
+      </header>
+
+      <h1>隐私说明</h1>
+      <p class="sub">最后更新：2026-12-10 · 适用于 Sumi Viewer 桌面版与安卓版</p>
+
+      <div class="card note">
+        <div class="title">一句话</div>
+        <p>
+          Sumi Viewer 是一个完全在本机运行的阅读器与编辑器。我们没有服务器，没有账号系统，
+          <strong>不收集任何数据，不上传任何内容</strong>，也没有任何统计、分析或广告组件。
+        </p>
+      </div>
+
+      <h2>1. 我们不收集什么</h2>
+      <ul>
+        <li>不收集个人信息（姓名、邮箱、手机号、设备标识符）。</li>
+        <li>不收集你的漫画文件、封面、标签、评分、阅读进度、备注。</li>
+        <li>不做使用统计、崩溃上报、A/B 测试、广告投放。</li>
+        <li>不读取剪贴板、不访问通讯录、不申请定位权限。</li>
+      </ul>
+      <p>应用不需要登录即可使用全部功能，也不存在「云端资料库」。</p>
+
+      <h2>2. 你的数据存在哪里</h2>
+      <p>所有数据都留在你自己的设备上，只有你能访问。</p>
+
+      <h3>桌面版（macOS / Windows）</h3>
+      <table>
+        <tr>
+          <th>内容</th>
+          <th>位置</th>
+        </tr>
+        <tr>
+          <td>资料库索引（书籍列表、标签、评分、进度、备注、监视文件夹）</td>
+          <td>系统应用数据目录下的 <code>library.json</code></td>
+        </tr>
+        <tr>
+          <td>封面缩略图缓存</td>
+          <td>同一目录下的 <code>thumbs/</code></td>
+        </tr>
+        <tr>
+          <td>界面偏好（主题、语言、缩略图大小）</td>
+          <td>应用本地存储</td>
+        </tr>
+        <tr>
+          <td>标签写回</td>
+          <td>
+            MCOMIC 写入文件自身的 <code>meta.tags</code>；其他格式写到同目录的
+            <code>&lt;文件名&gt;.sumi.json</code>
+          </td>
+        </tr>
+      </table>
+      <p>具体的应用数据目录由系统决定：macOS 在 <code>~/Library/Application Support/</code>，Windows 在 <code>%APPDATA%</code>。在设置里可以看到确切路径。</p>
+
+      <h3>安卓版</h3>
+      <table>
+        <tr>
+          <th>内容</th>
+          <th>位置</th>
+        </tr>
+        <tr>
+          <td>书架索引、阅读进度、标签、评分、手势密码</td>
+          <td>应用私有的本地数据库（IndexedDB）</td>
+        </tr>
+        <tr>
+          <td>从其他应用导入时拷贝进来的书</td>
+          <td>应用私有目录</td>
+        </tr>
+        <tr>
+          <td>封面缩略图</td>
+          <td>应用私有目录</td>
+        </tr>
+        <tr>
+          <td>SMB 服务器地址与账号</td>
+          <td>应用私有存储（仅本机可读）</td>
+        </tr>
+      </table>
+      <p>「应用私有」意味着其他应用无法读取。卸载应用会一并删除这些数据。</p>
+
+      <h2>3. 网络访问</h2>
+      <p>
+        应用<strong>不会</strong>主动连接互联网。以下两种情况会产生网络通信，都是你主动触发的、且只在你指定的范围内：
+      </p>
+      <ul>
+        <li>
+          <strong>SMB 局域网读取（安卓版）</strong>：你添加 SMB 服务器后，应用只与你填写的那台服务器通信，
+          用于列目录、读取文件和局域网内发现（mDNS / NetBIOS 广播）。数据不经过任何第三方。
+        </li>
+        <li>
+          <strong>打开帮助与隐私页面</strong>：点击「帮助」或「隐私说明」会用系统浏览器打开本页，
+          这一步由浏览器完成，遵循你自己浏览器的隐私设置。
+        </li>
+      </ul>
+      <p>应用没有自动更新、没有远程配置、没有推送服务。</p>
+
+      <h2>4. 安卓权限说明</h2>
+      <table>
+        <tr>
+          <th>权限</th>
+          <th>用途</th>
+        </tr>
+        <tr>
+          <td>网络访问（INTERNET）</td>
+          <td>仅用于连接你手动添加的 SMB 服务器</td>
+        </tr>
+        <tr>
+          <td>网络状态 / Wi-Fi 状态 / 组播</td>
+          <td>局域网内发现 SMB 服务器；不联网时不会使用</td>
+        </tr>
+        <tr>
+          <td>振动（VIBRATE）</td>
+          <td>长按等操作的触感反馈</td>
+        </tr>
+        <tr>
+          <td>读取你选择的文件</td>
+          <td>通过系统文件选择器授权，只读取你选中的书</td>
+        </tr>
+      </table>
+      <p>应用不申请定位、相机、麦克风、通讯录、短信等权限。</p>
+
+      <h2>5. 儿童隐私</h2>
+      <p>应用不面向儿童单独收集任何信息，也不存在任何形式的信息收集。</p>
+
+      <h2>6. 第三方组件</h2>
+      <p>
+        PDF 渲染使用 pdf.js（Apache-2.0），运行在你的设备上，不会把文件发送到任何服务器。
+        安卓版的 SMB 支持基于 jcifs-ng（LGPL-2.1）。这些组件均不包含分析或追踪代码。
+      </p>
+
+      <h2>7. 你的控制权</h2>
+      <ul>
+        <li>随时可以在应用内移除书、清空回收站、清理封面缓存。</li>
+        <li>桌面版可以删除应用数据目录来彻底清除索引（不影响你的漫画文件）。</li>
+        <li>卸载应用即删除所有应用私有数据。</li>
+      </ul>
+
+      <h2>8. 变更与联系方式</h2>
+      <p>
+        本说明如有实质变更，会更新本页顶部的日期并在应用内提示。任何关于隐私的疑问、请求或投诉，
+        请发邮件到
+        <a href="mailto:2824016820@qq.com">2824016820@qq.com</a>，我们会在合理时间内回复。
+      </p>
+
+      <footer class="site">
+        <a href="help.html">帮助</a>
+        <a href="../en/privacy.html">English</a>
+        <a href="../ja/privacy.html">日本語</a>
+        <a href="https://github.com/Reuben-Sun/Sumi-Viewer">GitHub</a>
+        <a href="mailto:2824016820@qq.com">2824016820@qq.com</a>
+      </footer>
+    </div>
+  </body>
+</html>

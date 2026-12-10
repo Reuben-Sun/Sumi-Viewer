@@ -33,6 +33,7 @@ const api = {
   shell: {
     show: (p: string) => inv('shell:show', p),
     open: (p: string) => inv('shell:open', p),
+    external: (url: string) => inv('shell:external', url),
   },
   lib: {
     load: () => inv('lib:load') as Promise<string | null>,
