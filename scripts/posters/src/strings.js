@@ -6,9 +6,10 @@ window.POSTER_STRINGS = {
     "app.name": "Sumi Viewer",
 
     "hero.eyebrow": "漫画 · PDF · MCOMIC",
-    "hero.title": "把整座书架<br>收进一笔墨里",
-    "hero.lead": "原生阅读器与 MCOMIC 编辑器。<br>双页对开、条漫滚动、可写标签与评分。<br>全部在本机运行，不收集任何数据。",
-    "hero.p1": "macOS", "hero.p2": "Windows", "hero.p3": "Android", "hero.p4": "不联网", "hero.p5": "免费",
+    "hero.title": "整套漫画<br>一个格式装下",
+    "hero.lead": "CBZ、PDF、图片文件夹打成 MCOMIC，<br>标签写进文件本身。更小、更快，<br>Mac、平板、手机读同一份。",
+    "hero.p1": "MCOMIC", "hero.p2": "标签写回", "hero.p3": "系统预览", "hero.p4": "跨平台", "hero.p5": "免费",
+    "hero.note": "390 pt 到 1440 pt，一套代码",
 
     "read.eyebrow": "阅读",
     "read.title": "双页对开<br>没有一丝缝隙",
@@ -54,9 +55,10 @@ window.POSTER_STRINGS = {
     "app.name": "Sumi Viewer",
 
     "hero.eyebrow": "Comics · PDF · MCOMIC",
-    "hero.title": "Your whole shelf,<br>in a single stroke",
-    "hero.lead": "A native reader and MCOMIC editor.<br>Facing-page spreads, webtoon scrolling, tags and ratings.<br>Everything runs locally. Nothing is collected.",
-    "hero.p1": "macOS", "hero.p2": "Windows", "hero.p3": "Android", "hero.p4": "Offline", "hero.p5": "Free",
+    "hero.title": "Your whole shelf,<br>in one format",
+    "hero.lead": "CBZ, PDF and image folders packed into MCOMIC,<br>with the tags written into the file itself.<br>Smaller, faster, and the same file everywhere.",
+    "hero.p1": "MCOMIC", "hero.p2": "Tags in file", "hero.p3": "Previews", "hero.p4": "Any platform", "hero.p5": "Free",
+    "hero.note": "390 pt to 1440 pt, one codebase",
 
     "read.eyebrow": "Reading",
     "read.title": "Facing pages<br>with no gap at all",
@@ -102,9 +104,10 @@ window.POSTER_STRINGS = {
     "app.name": "Sumi Viewer",
 
     "hero.eyebrow": "コミック · PDF · MCOMIC",
-    "hero.title": "本棚ごと、<br>ひと筆に収める",
-    "hero.lead": "ネイティブなリーダー兼 MCOMIC エディター。<br>見開き表示、縦スクロール、タグと評価。<br>すべて端末内で動作し、何も収集しません。",
-    "hero.p1": "macOS", "hero.p2": "Windows", "hero.p3": "Android", "hero.p4": "オフライン", "hero.p5": "無料",
+    "hero.title": "本棚ごと<br>1 つの形式に",
+    "hero.lead": "CBZ・PDF・画像フォルダーを MCOMIC に。<br>タグはファイル自体に書き込まれます。<br>Mac・タブレット・スマホで同じファイル。",
+    "hero.p1": "MCOMIC", "hero.p2": "タグ書き戻し", "hero.p3": "プレビュー", "hero.p4": "マルチ OS", "hero.p5": "無料",
+    "hero.note": "390 pt から 1440 pt、コードは 1 つ",
 
     "read.eyebrow": "読書",
     "read.title": "見開きでも<br>隙間はありません",

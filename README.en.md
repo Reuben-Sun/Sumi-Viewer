@@ -8,17 +8,22 @@ A comic / PDF reader and MCOMIC container editor.
 
 ## Why it exists
 
-### 1. Your books stay yours
+### 1. A whole shelf in one file that can be read
 
-Most comic readers take your files into a library of their own, rename them, transcode them, and leave a mess
-behind when you uninstall. Sumi does the opposite: **files stay where they are, and it only builds an index**.
-You can still open them with Finder, Explorer or any other app.
+CBZ, PDF and loose image folders are packed into **MCOMIC** on import: one file holding every page, the cover,
+the author and the tags. Images become WebP q92 by default, and black-and-white pages are kept lossless when that
+comes out smaller. The file stays in your own folder and Sumi only builds an index — Finder, Explorer or any
+other app can still open it.
 
-The only thing that ever gets written into a file is tags, and only when you ask for "Write back" — MCOMIC stores
-them in its own `meta.tags` (a fast append), other formats get a `<name>.sumi.json` next to the file, and the
-original is untouched byte for byte. Move to another machine or lose the index, and the tags come back with the file.
+### 2. Organising runs on tags, and tags live inside the file
 
-### 2. Fast because the right pages are decoded ahead
+Tags are the only thing ever written into a file, and only when you ask for "Write back": MCOMIC stores them in its
+own `meta.tags` (a fast append), other formats get a `<name>.sumi.json` next to the file, and the original is
+untouched byte for byte. Change machine, reinstall, lose the index, and the tags come back with the file.
+The library groups by series, filters by rating and shows how many books each folder holds, so the one you want is
+still findable among thousands.
+
+### 3. Fast because the right pages are decoded ahead
 
 A white flash between pages is the single most disruptive thing in a reader, and its cause is always the same:
 the new page is not decoded yet while the old one is already gone. Sumi uses a **predecoded double buffer** —
@@ -29,7 +34,7 @@ on ordinary page turns, and no spinner flashing when you drag the progress bar.
 Spread mode does not simply place two images side by side: facing pages are calculated from the layout, with a
 faint spine shadow between them, so it reads as one book lying open rather than two windows glued together.
 
-### 3. Editing does not rewrite the whole file
+### 4. Editing does not rewrite the whole file
 
 Rewriting an 800 MB book to change one page is common, and it is exactly how a file gets destroyed by a power cut
 halfway through. Saving in Sumi is a **fast save**: new data is appended, `fdatasync`, then the other header slot is
@@ -38,11 +43,21 @@ history piles up, the status bar offers to "Compact", which is when the file is 
 
 Replacing an image **keeps the page ID**, so your bookmarks, reading progress and reading position all survive.
 
-### 4. Never online means nothing to leak
+### 5. The system already previews it
 
-No server, no account, no analytics, no auto-update, no push. Your books, tags, ratings and progress live only on
-your own disk. The settings include a privacy notice that lists every data location and the purpose of each
-permission, written to Apple's App Store conventions so it can be checked line by line.
+macOS ships a Quick Look thumbnail extension: the cover shows up in Finder and the space bar previews it. Windows
+gets an Explorer thumbnail handler, a preview pane and a property handler, so a right click shows the cover, the page
+count and the author. On a phone there is nothing to install — pick Sumi from the system's "Open with" and the book
+lands on the shelf.
+
+### 6. One file, three screens
+
+Mac, Windows and Android read the same `.mcomic`, and they share one interface: on a phone importing folds into a
+single "+" and the tag bar keeps to one row, the tablet goes multi-column, the desktop spreads out its sidebar.
+Organise it on one device, copy it over, keep reading on the next.
+
+No server and no account: nothing online, nothing collected, no auto-update, no push. The privacy notice in the
+settings lists every data location and the purpose of each permission.
 
 ## Features
 

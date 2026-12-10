@@ -5,7 +5,7 @@
 
 | 文件 | 内容 |
 |---|---|
-| `01-hero.png` | 总览：一句话说清是什么 + 双页阅读大图 |
+| `01-hero.png` | 总览：一句话说清是什么 + 多端同框（Mac 窗口、平板、手机） |
 | `02-reader.png` | 双页对开、四种模式、预解码双缓冲、方向与适配、书签与进度 |
 | `03-library.png` | 系列聚合、1–5 星评分、标签与备注、文件夹计数 |
 | `04-editor.png` | MCOMIC 编辑：快存、替换不改 ID、整理空间、导入即转码 |
@@ -22,6 +22,9 @@ PNG 单张 2~3 MB，直接嵌进 GitHub README 首屏会很慢。缩略图由 `r
 - `scripts/posters/src/`：每张海报一个 HTML，`poster.css` 是共用样式，`strings.js` 是三语文案，
   `i18n.js` 按 `?lang=` 填入文案和对应语言的截图。页面是 1440×900 的 CSS 像素，按 2 倍渲染成 2880×1800。
 - `scripts/posters/shots/<语言>/`：从真实应用截的窗口图（不入库）。浅色不加后缀，深色带 `-dark`。
+- `scripts/posters/capture-mobile-shots.mjs`：手机 / 平板界面的截图。移动端是 Capacitor 应用，
+  这里用无头 Chrome 打开 `apps/mobile/dist`，通过隐藏的文件选择框走真实导入流程，截书架与阅读器。
+  产物与桌面截图同目录，文件名以 `mobile-` 开头。
 - `scripts/posters/capture-shots.mjs` / `render-posters.mjs`：截图脚本与渲染脚本。
 
 ## 重新生成
@@ -33,6 +36,10 @@ node scripts/posters/make-demo-books.mjs
 # 2) 用真实应用截各语言的窗口图（约 2 分钟）
 node scripts/posters/capture-shots.mjs            # 三种语言
 node scripts/posters/capture-shots.mjs ja         # 只截日语
+
+# 2b) 手机 / 平板截图（先出前端产物）
+npm run build -w @sumi/mobile
+node scripts/posters/capture-mobile-shots.mjs     # 三种语言
 
 # 3) 渲染海报
 node scripts/posters/render-posters.mjs           # 全部海报、三种语言
