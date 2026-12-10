@@ -4,9 +4,11 @@ import { useApp } from '../context';
 import { library, thumbUrl, useLibrary } from '../lib/library';
 import { IpcFile } from '../lib/sumi';
 import { basename } from '../lib/util';
+import { useT } from '../lib/i18n';
 
 export function ReaderView({ path, paths, title }: { path?: string; paths?: string[]; title?: string }) {
   const app = useApp();
+  const { t } = useT();
   const [source, setSource] = useState<BookSource | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [initialPage, setInitialPage] = useState(0);
@@ -78,9 +80,9 @@ export function ReaderView({ path, paths, title }: { path?: string; paths?: stri
     ? {
         title: nextItem.title,
         subtitle: [
-          nextItem.volume != null ? `第 ${nextItem.volume} 卷` : null,
+          nextItem.volume != null ? t('reader.volumeN', { n: nextItem.volume }) : null,
           nextItem.series,
-          `${nextItem.pageCount} 页`,
+          t('lib.pageCount', { n: nextItem.pageCount }),
         ]
           .filter(Boolean)
           .join(' · '),
@@ -103,13 +105,13 @@ export function ReaderView({ path, paths, title }: { path?: string; paths?: stri
   if (error)
     return (
       <div className="center-msg">
-        <div>无法打开：{error}</div>
+        <div>{t('rd.cannotOpen', { error })}</div>
         <button className="btn" onClick={app.goLibrary}>
-          返回资料库
+          {t('rd.backToLibrary')}
         </button>
       </div>
     );
-  if (!source) return <div className="center-msg">正在打开…</div>;
+  if (!source) return <div className="center-msg">{t('rd.opening')}</div>;
 
   const isMcomic = source.kind === 'mcomic';
   return (
@@ -130,7 +132,7 @@ export function ReaderView({ path, paths, title }: { path?: string; paths?: stri
         actions={
           <button
             className="sumi-btn"
-            title={isMcomic ? '编辑' : '转换为 MCOMIC'}
+            title={isMcomic ? t('lib.edit') : t('rd.convertToMcomic')}
             onClick={() => {
               if (isMcomic) void app.openEditor(path!);
               else if (imageList) convert?.();
@@ -138,7 +140,7 @@ export function ReaderView({ path, paths, title }: { path?: string; paths?: stri
             }}
           >
             {Icon.edit}
-            <span>{isMcomic ? '编辑' : '转换'}</span>
+            <span>{isMcomic ? t('lib.edit') : t('rd.convert')}</span>
           </button>
         }
       />

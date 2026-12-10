@@ -7,6 +7,7 @@ import { exportCbz, exportImages, importPaths } from '../lib/importer';
 import { sumi } from '../lib/sumi';
 import { blobUrl, dirname, fmtBytes, joinPath, stem, toSingleLine } from '../lib/util';
 import { Ico } from '../ui/icons';
+import { useT } from '../lib/i18n';
 import { Menu, useMenu } from '../ui/Menu';
 import { EncodeSettings } from './LibraryView';
 
@@ -65,6 +66,7 @@ function useVisible(ref: React.RefObject<HTMLElement | null>) {
 }
 
 function PageThumb({ svc, src }: { svc: ThumbService; src: PageSource }) {
+  const { t } = useT();
   const ref = useRef<HTMLDivElement>(null);
   const visible = useVisible(ref);
   const [url, setUrl] = useState<string | null>(null);
@@ -86,7 +88,7 @@ function PageThumb({ svc, src }: { svc: ThumbService; src: PageSource }) {
       {url ? (
         <img src={url} alt="" draggable={false} />
       ) : err ? (
-        <div className="pthumb-err">损坏</div>
+        <div className="pthumb-err">{t('ed.broken')}</div>
       ) : (
         <div className="sumi-spinner small" />
       )}
@@ -164,29 +166,30 @@ const splitList = (s: string) =>
     .filter(Boolean);
 
 function MetaPanel({ editor }: { editor: Editor }) {
+  const { t } = useT();
   const m = editor.meta;
   const set = (p: Partial<Metadata>) => editor.setMeta(p);
   return (
     <div className="form">
-      <Field label="标题" wrap value={m.title ?? ''} onCommit={(title) => set({ title })} />
-      <Field label="排序标题" wrap value={m.titleSort ?? ''} placeholder="可选：罗马字 / 假名" onCommit={(titleSort) => set({ titleSort: titleSort || undefined })} />
-      <Field label="作者（逗号分隔）" value={(m.author ?? []).join(', ')} onCommit={(v) => set({ author: splitList(v) })} />
+      <Field label={t('ed.title')} wrap value={m.title ?? ''} onCommit={(title) => set({ title })} />
+      <Field label={t('ed.titleSort')} wrap value={m.titleSort ?? ''} placeholder={t('ed.titleSortPlaceholder')} onCommit={(titleSort) => set({ titleSort: titleSort || undefined })} />
+      <Field label={t('ed.author')} value={(m.author ?? []).join(', ')} onCommit={(v) => set({ author: splitList(v) })} />
       <div className="row2">
-        <Field label="系列" value={m.series ?? ''} onCommit={(series) => set({ series: series || undefined })} />
-        <Field label="卷" value={m.volume != null ? String(m.volume) : ''} onCommit={(v) => set({ volume: v ? Number(v) || null : null })} />
+        <Field label={t('ed.series')} value={m.series ?? ''} onCommit={(series) => set({ series: series || undefined })} />
+        <Field label={t('ed.volume')} value={m.volume != null ? String(m.volume) : ''} onCommit={(v) => set({ volume: v ? Number(v) || null : null })} />
       </div>
       <div className="row2">
-        <Field label="话 / 章节" value={m.chapter ?? ''} onCommit={(chapter) => set({ chapter: chapter || undefined })} />
-        <Field label="语言" value={m.language ?? ''} placeholder="zh-Hans" onCommit={(language) => set({ language: language || undefined })} />
+        <Field label={t('ed.chapter')} value={m.chapter ?? ''} onCommit={(chapter) => set({ chapter: chapter || undefined })} />
+        <Field label={t('ed.language')} value={m.language ?? ''} placeholder="zh-Hans" onCommit={(language) => set({ language: language || undefined })} />
       </div>
       <label>
-        阅读方向
+        {t('ed.readingDirection')}
         <div className="seg">
           {(
             [
-              ['ltr', '左→右'],
-              ['rtl', '右→左'],
-              ['ttb', '条漫'],
+              ['ltr', t('lib.directionLtr')],
+              ['rtl', t('lib.directionRtl')],
+              ['ttb', t('lib.directionTtb')],
             ] as [ReadingDirection, string][]
           ).map(([k, l]) => (
             <button key={k} className={m.readingDirection === k ? 'active' : ''} onClick={() => set({ readingDirection: k })}>
@@ -195,14 +198,15 @@ function MetaPanel({ editor }: { editor: Editor }) {
           ))}
         </div>
       </label>
-      <Field label="标签（逗号分隔）" value={(m.tags ?? []).join(', ')} onCommit={(v) => set({ tags: splitList(v) })} />
-      <Field label="简介" multiline value={m.description ?? ''} onCommit={(description) => set({ description })} />
+      <Field label={t('ed.tags')} value={(m.tags ?? []).join(', ')} onCommit={(v) => set({ tags: splitList(v) })} />
+      <Field label={t('ed.description')} multiline value={m.description ?? ''} onCommit={(description) => set({ description })} />
     </div>
   );
 }
 
 function CoverPanel({ editor, selected, onPickImage }: { editor: Editor; selected: number[]; onPickImage: () => void }) {
   const app = useApp();
+  const { t } = useT();
   const [url, setUrl] = useState<string | null>(null);
   const [info, setInfo] = useState('');
   const cover = editor.state.cover;
@@ -213,7 +217,7 @@ function CoverPanel({ editor, selected, onPickImage }: { editor: Editor; selecte
       if (!alive || !b) return;
       u = blobUrl(b.bytes, b.mime);
       setUrl(u);
-      setInfo(`${cover.kind === 'none' ? '回落第 1 页' : '内联封面'} · ${fmtBytes(b.bytes.length)}`);
+      setInfo(`${cover.kind === 'none' ? t('ed.coverFallback') : t('ed.coverInline')} · ${fmtBytes(b.bytes.length)}`);
     });
     return () => {
       alive = false;
@@ -226,28 +230,29 @@ function CoverPanel({ editor, selected, onPickImage }: { editor: Editor; selecte
     if (!editor.pages[i]) return;
     const b = await editor.pageBytes(i);
     editor.setCover(await makeCover(b.bytes, b.mime), editor.pages[i].pageId);
-    app.toast(`已用第 ${i + 1} 页生成封面`, 'ok');
+    app.toast(t('ed.coverFromPage', { n: i + 1 }), 'ok');
   };
 
   return (
     <div className="form">
-      <div className="cover-preview">{url ? <img src={url} alt="" /> : <div className="cover-ph">无封面</div>}</div>
+      <div className="cover-preview">{url ? <img src={url} alt="" /> : <div className="cover-ph">{t('ed.noCover')}</div>}</div>
       <div className="dim small center">{info}</div>
       <button className="btn" onClick={fromSelected} disabled={!editor.pages.length}>
-        {Ico.cover} 用{selected.length ? `第 ${selected[0] + 1} 页` : '第 1 页'}生成封面
+        {Ico.cover} {selected.length ? t('ed.coverFromSelected', { n: selected[0] + 1 }) : t('ed.coverFromFirst')}
       </button>
       <button className="btn" onClick={onPickImage}>
-        {Ico.image} 选择图片…
+        {Ico.image} {t('ed.pickImage')}
       </button>
       <button className="btn" onClick={() => editor.setCover(null)} disabled={cover.kind === 'none'}>
-        移除内联封面（回落第 1 页）
+        {t('ed.removeCover')}
       </button>
-      <p className="dim small">封面独立存储、最长边 ≤512px，供系统缩略图与资料库快速读取。</p>
+      <p className="dim small">{t('ed.coverNote')}</p>
     </div>
   );
 }
 
 function FilePanel({ editor, onCompact, onVerify, onUndoSave }: { editor: Editor; onCompact: () => void; onVerify: () => void; onUndoSave: () => void }) {
+  const { t } = useT();
   const st = editor.stats();
   const a = editor.archive;
   return (
@@ -255,31 +260,31 @@ function FilePanel({ editor, onCompact, onVerify, onUndoSave }: { editor: Editor
       <table className="kv">
         <tbody>
           <tr>
-            <th>路径</th>
+            <th>{t('lib.path')}</th>
             <td className="path" onClick={() => editor.path && void sumi.shell.show(editor.path)}>
-              {editor.path ?? '（未保存）'}
+              {editor.path ?? t('ed.unsaved')}
             </td>
           </tr>
           <tr>
-            <th>页数</th>
+            <th>{t('lib.pages')}</th>
             <td>{editor.pages.length}</td>
           </tr>
           <tr>
-            <th>未落盘</th>
+            <th>{t('ed.pendingLabel')}</th>
             <td>{fmtBytes(editor.pendingBytes())}</td>
           </tr>
           {st && (
             <>
               <tr>
-                <th>文件大小</th>
+                <th>{t('ed.fileSizeLabel')}</th>
                 <td>{fmtBytes(st.physicalSize)}</td>
               </tr>
               <tr>
-                <th>有效数据</th>
+                <th>{t('ed.validData')}</th>
                 <td>{fmtBytes(st.reachableBytes)}</td>
               </tr>
               <tr>
-                <th>可整理</th>
+                <th>{t('ed.compactableLabel')}</th>
                 <td className={st.garbageRatio > 0.25 ? 'warn' : ''}>
                   {fmtBytes(st.garbageBytes)} ({(st.garbageRatio * 100).toFixed(1)}%)
                 </td>
@@ -289,29 +294,30 @@ function FilePanel({ editor, onCompact, onVerify, onUndoSave }: { editor: Editor
           {a && (
             <>
               <tr>
-                <th>版本序号</th>
+                <th>{t('ed.versionSeq')}</th>
                 <td>
-                  seq {a.header.seq.toString()} · 槽 {a.activeSlot === 0 ? 'A' : 'B'}
+                  {t('ed.seqSlot', { seq: a.header.seq.toString(), slot: a.activeSlot === 0 ? 'A' : 'B' })}
                 </td>
               </tr>
               <tr>
-                <th>上一版本</th>
-                <td>{a.slots[a.activeSlot === 0 ? 1 : 0].status === 'ok' ? '可回滚' : '无'}</td>
+                <th>{t('ed.previousVersion')}</th>
+                <td>{a.slots[a.activeSlot === 0 ? 1 : 0].status === 'ok' ? t('ed.rollback') : t('ed.none')}</td>
               </tr>
             </>
           )}
         </tbody>
       </table>
       <button className="btn" onClick={onCompact} disabled={!editor.path}>
-        {Ico.compact} 整理空间{st && st.garbageBytes ? `（回收 ${fmtBytes(st.garbageBytes)}）` : ''}
+        {Ico.compact} {t('ed.compact')}
+        {st && st.garbageBytes ? t('ed.garbageSuffix', { size: fmtBytes(st.garbageBytes) }) : ''}
       </button>
       <button className="btn" onClick={onVerify} disabled={!editor.archive}>
-        {Ico.shield} 校验文件
+        {Ico.shield} {t('ed.verifyFile')}
       </button>
       <button className="btn" onClick={onUndoSave} disabled={!a || a.slots[a.activeSlot === 0 ? 1 : 0].status !== 'ok'}>
-        {Ico.undo} 回滚到上次保存前
+        {Ico.undo} {t('ed.undoLastSave')}
       </button>
-      <p className="dim small">保存只追加新目录并轮换头部槽（Fast Save），断电也能恢复到上一完整版本。“整理空间”会重写文件丢弃历史数据。</p>
+      <p className="dim small">{t('ed.fileNote')}</p>
     </div>
   );
 }
@@ -320,6 +326,7 @@ type Tab = 'meta' | 'cover' | 'encode' | 'file';
 
 export function EditorView({ editor }: { editor: Editor }) {
   const app = useApp();
+  const { t } = useT();
   const lib = useLibrary();
   const [, force] = useReducer((x: number) => x + 1, 0);
   useEffect(() => editor.subscribe(force), [editor]);
@@ -365,11 +372,11 @@ export function EditorView({ editor }: { editor: Editor }) {
   const doInsertPaths = useCallback(
     async (paths: string[], at: number) => {
       if (!paths.length) return;
-      const r = await app.busy('正在导入', (p) => importPaths(paths, library.data.encode, p));
+      const r = await app.busy(t('ed.importing'), (p) => importPaths(paths, library.data.encode, p));
       if (r.pages.length) {
         const added = editor.insert(at, r.pages);
         setSel(new Set(added.map((a) => a.pageId)));
-        app.toast(`已插入 ${added.length} 页`, 'ok');
+        app.toast(t('ed.inserted', { n: added.length }), 'ok');
       }
       if (r.errors.length) app.toast(r.errors.slice(0, 3).join('\n'), 'error');
     },
@@ -382,7 +389,7 @@ export function EditorView({ editor }: { editor: Editor }) {
         ? await sumi.dialog.open({ properties: ['openDirectory', 'multiSelections'] })
         : await sumi.dialog.open({
             properties: ['openFile', 'multiSelections'],
-            filters: [{ name: '图片 / CBZ / PDF', extensions: ['png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'bmp', 'cbz', 'zip', 'pdf'] }],
+            filters: [{ name: t('ed.filterImages'), extensions: ['png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'bmp', 'cbz', 'zip', 'pdf'] }],
           });
     await doInsertPaths(paths, insertAt);
   };
@@ -392,19 +399,19 @@ export function EditorView({ editor }: { editor: Editor }) {
     const next = pages[selectedIdx[selectedIdx.length - 1] + 1] ?? pages[selectedIdx[0] - 1];
     editor.remove(selectedIdx);
     setSel(next ? new Set([next.pageId]) : new Set());
-    app.toast(`已删除 ${selectedIdx.length} 页（可撤销）`);
+    app.toast(t('ed.deleted', { n: selectedIdx.length }));
   };
 
   const replaceSelected = async () => {
-    if (selectedIdx.length !== 1) return app.toast('请选择一页进行替换');
+    if (selectedIdx.length !== 1) return app.toast(t('ed.pickPageToReplace'));
     const [path] = await sumi.dialog.open({
       properties: ['openFile'],
-      filters: [{ name: '图片', extensions: ['png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'bmp'] }],
+      filters: [{ name: t('ed.image'), extensions: ['png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'bmp'] }],
     });
     if (!path) return;
-    const input = await app.busy('正在编码', async () => encodePage(await sumi.fs.readFile(path), library.data.encode));
+    const input = await app.busy(t('ed.encoding'), async () => encodePage(await sumi.fs.readFile(path), library.data.encode));
     editor.replace(selectedIdx[0], input);
-    app.toast('已替换（页面 ID 保持不变，书签与进度仍有效）', 'ok');
+    app.toast(t('ed.replaced'), 'ok');
   };
 
   const setCoverFromSelected = async () => {
@@ -412,11 +419,11 @@ export function EditorView({ editor }: { editor: Editor }) {
     if (!pages[i]) return;
     const b = await editor.pageBytes(i);
     editor.setCover(await makeCover(b.bytes, b.mime), pages[i].pageId);
-    app.toast(`已用第 ${i + 1} 页生成封面`, 'ok');
+    app.toast(t('ed.coverFromPage', { n: i + 1 }), 'ok');
   };
 
   const pickCoverImage = async () => {
-    const [path] = await sumi.dialog.open({ properties: ['openFile'], filters: [{ name: '图片', extensions: ['png', 'jpg', 'jpeg', 'webp', 'avif'] }] });
+    const [path] = await sumi.dialog.open({ properties: ['openFile'], filters: [{ name: t('ed.image'), extensions: ['png', 'jpg', 'jpeg', 'webp', 'avif'] }] });
     if (!path) return;
     editor.setCover(await makeCover(await sumi.fs.readFile(path)), null);
   };
@@ -427,18 +434,18 @@ export function EditorView({ editor }: { editor: Editor }) {
   };
 
   const saveAs = async () => {
-    const def = editor.path ?? joinPath(lib.folders[0] ?? '', `${editor.meta.title || '未命名'}.mcomic`);
-    const path = await sumi.dialog.save({ defaultPath: def, filters: [{ name: 'MCOMIC 漫画', extensions: ['mcomic'] }] });
+    const def = editor.path ?? joinPath(lib.folders[0] ?? '', `${editor.meta.title || t('common.unnamed')}.mcomic`);
+    const path = await sumi.dialog.save({ defaultPath: def, filters: [{ name: t('ed.dialogFilter'), extensions: ['mcomic'] }] });
     if (!path) return false;
     try {
-      const r = await app.busy('正在写入', (p) =>
-        editor.saveAs(path, { onProgress: (done, total) => p({ stage: '正在写入', done, total }) }),
+      const r = await app.busy(t('ed.writing'), (p) =>
+        editor.saveAs(path, { onProgress: (done, total) => p({ stage: t('ed.writing'), done, total }) }),
       );
       await afterSave(path, true);
-      app.toast(`已保存：${fmtBytes(r.after)}`, 'ok');
+      app.toast(t('ed.savedSize', { size: fmtBytes(r.after) }), 'ok');
       return true;
     } catch (e) {
-      app.toast(`保存失败：${(e as Error).message}`, 'error');
+      app.toast(t('app.saveFailed', { error: (e as Error).message }), 'error');
       return false;
     }
   };
@@ -449,17 +456,17 @@ export function EditorView({ editor }: { editor: Editor }) {
     try {
       let force = false;
       if (editor.readOnly) {
-        const r = await app.confirm('该文件被标记为只读归档', '仍要保存修改吗？', ['保存', '取消']);
+        const r = await app.confirm(t('ed.readOnlyTitle'), t('ed.readOnlyDetail'), [t('common.save'), t('common.cancel')]);
         if (r !== 0) return false;
         force = true;
       }
       const r = await editor.saveFast({ force });
       await afterSave(editor.path, false);
-      app.toast(`已保存（追加 ${fmtBytes(r.bytesAppended)}，${r.ms} ms）`, 'ok');
-      if (editor.archive?.shouldCompact()) app.toast(`文件中有 ${fmtBytes(editor.stats()!.garbageBytes)} 可整理空间`, 'info');
+      app.toast(t('ed.savedFast', { size: fmtBytes(r.bytesAppended), ms: r.ms }), 'ok');
+      if (editor.archive?.shouldCompact()) app.toast(t('ed.garbageNotice', { size: fmtBytes(editor.stats()!.garbageBytes) }), 'info');
       return true;
     } catch (e) {
-      app.toast(`保存失败：${(e as Error).message}`, 'error');
+      app.toast(t('app.saveFailed', { error: (e as Error).message }), 'error');
       return false;
     }
   };
@@ -467,65 +474,78 @@ export function EditorView({ editor }: { editor: Editor }) {
   const compact = async () => {
     if (!editor.path) return;
     if (editor.dirty) {
-      const r = await app.confirm('整理前需要保存当前修改', undefined, ['保存并整理', '取消']);
+      const r = await app.confirm(t('ed.compactNeedsSave'), undefined, [t('ed.saveAndCompact'), t('common.cancel')]);
       if (r !== 0) return;
     }
     try {
-      const r = await app.busy('正在整理空间', (p) => editor.compact(undefined, { onProgress: (done, total) => p({ stage: '正在整理空间', done, total }) }));
+      const r = await app.busy(t('ed.compacting'), (p) =>
+        editor.compact(undefined, { onProgress: (done, total) => p({ stage: t('ed.compacting'), done, total }) }),
+      );
       await afterSave(editor.path, false);
-      app.toast(`整理完成：${fmtBytes(r.before)} → ${fmtBytes(r.after)}${r.badPages.length ? `，发现 ${r.badPages.length} 个坏页` : ''}`, r.badPages.length ? 'error' : 'ok');
+      app.toast(
+        t('ed.compacted', {
+          before: fmtBytes(r.before),
+          after: fmtBytes(r.after),
+          bad: r.badPages.length ? t('ed.compactedBad', { n: r.badPages.length }) : '',
+        }),
+        r.badPages.length ? 'error' : 'ok',
+      );
     } catch (e) {
-      app.toast(`整理失败：${(e as Error).message}`, 'error');
+      app.toast(t('ed.compactFailed', { error: (e as Error).message }), 'error');
     }
   };
 
   const verify = async () => {
     if (!editor.archive) return;
-    const r = await app.busy('正在校验', (p) => editor.archive!.verify('full', (done, total) => p({ stage: '正在校验', done, total })));
+    const r = await app.busy(t('ed.verifying'), (p) =>
+      editor.archive!.verify('full', (done, total) => p({ stage: t('ed.verifying'), done, total })),
+    );
     await app.confirm(
-      r.ok ? '文件完好' : '发现问题',
+      r.ok ? t('ed.verifyOk') : t('ed.verifyBad'),
       [
-        `页数 ${r.pageCount}，活动槽 ${r.activeSlot === 0 ? 'A' : 'B'}`,
-        `槽状态：${r.slots.map((s) => `${s.slot === 0 ? 'A' : 'B'}=${s.status}${s.seq ? `(seq ${s.seq})` : ''}`).join('  ')}`,
+        t('ed.verifyPages', { n: r.pageCount, slot: r.activeSlot === 0 ? 'A' : 'B' }),
+        t('ed.slotState', {
+          state: r.slots.map((s) => `${s.slot === 0 ? 'A' : 'B'}=${s.status}${s.seq ? `(seq ${s.seq})` : ''}`).join('  '),
+        }),
         ...r.errors,
         ...r.warnings,
       ].join('\n'),
-      ['好'],
+      [t('common.ready')],
     );
   };
 
   const undoSave = async () => {
-    const r = await app.confirm('回滚到上次保存前的版本？', '当前未保存的修改与最近一次保存都会被丢弃。', ['回滚', '取消']);
+    const r = await app.confirm(t('ed.rollbackTitle'), t('ed.rollbackDetail'), [t('ed.rollbackAction'), t('common.cancel')]);
     if (r !== 0) return;
     if (await editor.undoLastSave()) {
       if (editor.path) await library.refresh(editor.path);
-      app.toast('已回滚', 'ok');
-    } else app.toast('没有可回滚的版本', 'error');
+      app.toast(t('ed.rolledBack'), 'ok');
+    } else app.toast(t('ed.nothingToRollback'), 'error');
   };
 
   const exportAs = async (kind: 'cbz' | 'images') => {
-    const base = editor.path ? stem(editor.path) : editor.meta.title || '未命名';
+    const base = editor.path ? stem(editor.path) : editor.meta.title || t('common.unnamed');
     if (kind === 'cbz') {
       const path = await sumi.dialog.save({
         defaultPath: editor.path ? joinPath(dirname(editor.path), `${base}.cbz`) : `${base}.cbz`,
         filters: [{ name: 'CBZ', extensions: ['cbz'] }],
       });
       if (!path) return;
-      await app.busy('正在导出', (p) => exportCbz(editor, path, p));
-      app.toast('CBZ 导出完成', 'ok');
+      await app.busy(t('ed.exporting'), (p) => exportCbz(editor, path, p));
+      app.toast(t('ed.cbzDone'), 'ok');
     } else {
       const [dir] = await sumi.dialog.open({ properties: ['openDirectory', 'createDirectory'] });
       if (!dir) return;
       const out = joinPath(dir, base);
-      await app.busy('正在导出', (p) => exportImages(editor, out, p));
-      app.toast(`已导出到 ${out}`, 'ok');
+      await app.busy(t('ed.exporting'), (p) => exportImages(editor, out, p));
+      app.toast(t('ed.exportedTo', { path: out }), 'ok');
       void sumi.shell.open(out);
     }
   };
 
   const read = async () => {
     if (editor.dirty || !editor.path) {
-      const r = await app.confirm('阅读前需要保存', undefined, ['保存并阅读', '取消']);
+      const r = await app.confirm(t('ed.readNeedsSave'), undefined, [t('ed.saveAndRead'), t('common.cancel')]);
       if (r !== 0 || !(await save())) return;
     }
     if (editor.path) app.openReader(editor.path);
@@ -627,7 +647,7 @@ export function EditorView({ editor }: { editor: Editor }) {
 
   const one = selectedIdx.length === 1 ? selectedIdx[0] : null;
   const st = editor.stats();
-  const title = editor.meta.title || (editor.path ? stem(editor.path) : '未命名');
+  const title = editor.meta.title || (editor.path ? stem(editor.path) : t('common.unnamed'));
 
   const pageMenu = (e: React.MouseEvent, i: number, p: EditorPage) => {
     if (!sel.has(p.pageId)) {
@@ -636,33 +656,33 @@ export function EditorView({ editor }: { editor: Editor }) {
     }
     const count = sel.has(p.pageId) ? selectedIdx.length : 1;
     menu.open(e, [
-      { label: '预览', shortcut: 'Space', onClick: () => setPreview(i) },
-      { label: '设为封面', onClick: () => void setCoverFromSelected() },
-      { label: '替换图片…', disabled: count !== 1, onClick: () => void replaceSelected() },
-      { label: '在此后插入…', onClick: () => void pickAndInsert('files') },
+      { label: t('ed.preview'), shortcut: 'Space', onClick: () => setPreview(i) },
+      { label: t('ed.setCover'), onClick: () => void setCoverFromSelected() },
+      { label: t('ed.replaceImage'), disabled: count !== 1, onClick: () => void replaceSelected() },
+      { label: t('ed.insertAfter'), onClick: () => void pickAndInsert('files') },
       { sep: true },
-      { label: '移到最前', onClick: () => editor.move(selectedIdx.length ? selectedIdx : [i], 0) },
-      { label: '移到最后', onClick: () => editor.move(selectedIdx.length ? selectedIdx : [i], pages.length) },
+      { label: t('ed.moveFirst'), onClick: () => editor.move(selectedIdx.length ? selectedIdx : [i], 0) },
+      { label: t('ed.moveLast'), onClick: () => editor.move(selectedIdx.length ? selectedIdx : [i], pages.length) },
       { sep: true },
-      { label: `删除 ${count} 页`, shortcut: 'Del', danger: true, onClick: removeSelected },
+      { label: t('ed.deletePages', { n: count }), shortcut: 'Del', danger: true, onClick: removeSelected },
     ]);
   };
 
   return (
     <div className="editor">
       <div className="toolbar">
-        <button className="icon-btn" onClick={app.goLibrary} title="返回资料库">
+        <button className="icon-btn" onClick={app.goLibrary} title={t('ed.backToLibrary')}>
           {Ico.back}
         </button>
         <div className="ed-title">
-          {editor.dirty && <span className="dirty-dot" title="有未保存的修改" />}
+          {editor.dirty && <span className="dirty-dot" title={t('app.unsavedTitle')} />}
           {title}
         </div>
         <div className="tb-group">
-          <button className="icon-btn" onClick={() => editor.undo()} disabled={!editor.canUndo} title="撤销 (Ctrl+Z)">
+          <button className="icon-btn" onClick={() => editor.undo()} disabled={!editor.canUndo} title={t('ed.undo')}>
             {Ico.undo}
           </button>
-          <button className="icon-btn" onClick={() => editor.redo()} disabled={!editor.canRedo} title="重做 (Ctrl+Y)">
+          <button className="icon-btn" onClick={() => editor.redo()} disabled={!editor.canRedo} title={t('ed.redo')}>
             {Ico.redo}
           </button>
         </div>
@@ -671,52 +691,52 @@ export function EditorView({ editor }: { editor: Editor }) {
             className="btn"
             onClick={(e) =>
               menu.open(e, [
-                { label: '图片 / CBZ / PDF 文件…', onClick: () => void pickAndInsert('files') },
-                { label: '图片文件夹…', onClick: () => void pickAndInsert('dir') },
+                { label: t('ed.insertFiles'), onClick: () => void pickAndInsert('files') },
+                { label: t('ed.insertFolder'), onClick: () => void pickAndInsert('dir') },
               ])
             }
           >
-            {Ico.plus} 插入
+            {Ico.plus} {t('ed.insert')}
           </button>
-          <button className="btn ghost" onClick={removeSelected} disabled={!selectedIdx.length} title="删除 (Del)">
-            {Ico.trash} 删除
+          <button className="btn ghost" onClick={removeSelected} disabled={!selectedIdx.length} title={t('ed.del')}>
+            {Ico.trash} {t('ed.delete')}
           </button>
-          <button className="btn ghost" onClick={() => void replaceSelected()} disabled={one === null} title="替换图片">
-            {Ico.replace} 替换
+          <button className="btn ghost" onClick={() => void replaceSelected()} disabled={one === null} title={t('ed.replace')}>
+            {Ico.replace} {t('ed.replace')}
           </button>
-          <button className="btn ghost" onClick={() => void setCoverFromSelected()} disabled={!pages.length} title="用选中页生成封面">
-            {Ico.cover} 设为封面
+          <button className="btn ghost" onClick={() => void setCoverFromSelected()} disabled={!pages.length} title={t('ed.coverFromSelectedItem')}>
+            {Ico.cover} {t('ed.setCover')}
           </button>
-          <button className="icon-btn" onClick={() => editor.reverse()} disabled={pages.length < 2} title="反转页序">
+          <button className="icon-btn" onClick={() => editor.reverse()} disabled={pages.length < 2} title={t('ed.reverse')}>
             {Ico.reverse}
           </button>
         </div>
         <div className="spacer" />
-        <input type="range" className="size-slider" min={90} max={280} value={size} onChange={(e) => setSize(Number(e.target.value))} title="缩略图大小" />
+        <input type="range" className="size-slider" min={90} max={280} value={size} onChange={(e) => setSize(Number(e.target.value))} title={t('ed.sizeSlider')} />
         <button className="btn ghost" onClick={() => void read()} disabled={!pages.length}>
-          {Ico.book} 阅读
+          {Ico.book} {t('ed.read')}
         </button>
         <button
           className="btn ghost"
           onClick={(e) =>
             menu.open(e, [
-              { label: '导出为 CBZ…', onClick: () => void exportAs('cbz') },
-              { label: '导出为图片文件夹…', onClick: () => void exportAs('images') },
+              { label: t('ed.exportCbz'), onClick: () => void exportAs('cbz') },
+              { label: t('ed.exportImages'), onClick: () => void exportAs('images') },
               { sep: true },
-              { label: '另存为 MCOMIC…', shortcut: 'Ctrl+Shift+S', onClick: () => void saveAs() },
+              { label: t('ed.saveAsMcomic'), shortcut: 'Ctrl+Shift+S', onClick: () => void saveAs() },
             ])
           }
           disabled={!pages.length}
         >
-          {Ico.export} 导出
+          {Ico.export} {t('ed.export')}
         </button>
         {editor.path && !editor.dirty ? (
-          <span className="saved-state" title="所有修改已保存">
-            {Ico.check} 已保存
+          <span className="saved-state" title={t('ed.allSaved')}>
+            {Ico.check} {t('ed.saved')}
           </span>
         ) : (
-          <button className="btn primary" onClick={() => void save()} title={editor.path ? '保存 (⌘S / Ctrl+S)' : '保存为 MCOMIC…'}>
-            {Ico.save} {editor.path ? '保存' : '保存为…'}
+          <button className="btn primary" onClick={() => void save()} title={editor.path ? t('ed.saveShortcut') : t('ed.saveAsShortcut')}>
+            {Ico.save} {editor.path ? t('common.save') : t('ed.saveAsShort')}
           </button>
         )}
       </div>
@@ -736,8 +756,8 @@ export function EditorView({ editor }: { editor: Editor }) {
         >
           {pages.length === 0 && (
             <div className="empty">
-              <p>还没有页面</p>
-              <p className="dim">拖入图片 / 文件夹 / CBZ / PDF，或点击“插入”</p>
+              <p>{t('ed.noPages')}</p>
+              <p className="dim">{t('ed.noPagesHint')}</p>
             </div>
           )}
           {pages.map((p, i) => {
@@ -757,8 +777,8 @@ export function EditorView({ editor }: { editor: Editor }) {
                 <PageThumb svc={svc} src={p.src} />
                 <div className="page-meta">
                   <span className="page-no">{i + 1}</span>
-                  {p.src.kind === 'new' && <span className="badge new">新</span>}
-                  {isCover && <span className="badge badge-cover">封面</span>}
+                  {p.src.kind === 'new' && <span className="badge new">{t('ed.badgeNew')}</span>}
+                  {isCover && <span className="badge badge-cover">{t('ed.tabCover')}</span>}
                   <span className="page-dim">
                     {s.width}×{s.height}
                   </span>
@@ -772,10 +792,10 @@ export function EditorView({ editor }: { editor: Editor }) {
           <div className="tabs">
             {(
               [
-                ['meta', '属性'],
-                ['cover', '封面'],
-                ['encode', '编码'],
-                ['file', '文件'],
+                ['meta', t('ed.props')],
+                ['cover', t('ed.tabCover')],
+                ['encode', t('ed.tabEncoding')],
+                ['file', t('ed.tabFile')],
               ] as [Tab, string][]
             ).map(([k, l]) => (
               <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>
@@ -788,7 +808,7 @@ export function EditorView({ editor }: { editor: Editor }) {
             {tab === 'cover' && <CoverPanel editor={editor} selected={selectedIdx} onPickImage={() => void pickCoverImage()} />}
             {tab === 'encode' && (
               <>
-                <p className="dim small">用于插入、替换与新建时的新页面；已存储页面不会被重新编码。</p>
+                <p className="dim small">{t('ed.encodeNote')}</p>
                 <EncodeSettings value={lib.encode} onChange={(encode) => library.update((d) => ({ ...d, encode }))} />
               </>
             )}
@@ -799,22 +819,31 @@ export function EditorView({ editor }: { editor: Editor }) {
       </div>
 
       <div className="statusbar">
-        <span>{pages.length} 页</span>
-        {selectedIdx.length > 0 && <span>已选 {selectedIdx.length}</span>}
-        <span>阅读方向：{editor.meta.readingDirection === 'rtl' ? '右→左' : editor.meta.readingDirection === 'ttb' ? '条漫' : '左→右'}</span>
-        {editor.pendingBytes() > 0 && <span>未落盘 {fmtBytes(editor.pendingBytes())}</span>}
-        {st && <span>文件 {fmtBytes(st.physicalSize)}</span>}
+        <span>{t('lib.pageCount', { n: pages.length })}</span>
+        {selectedIdx.length > 0 && <span>{t('ed.selectedN', { n: selectedIdx.length })}</span>}
+        <span>
+          {t('ed.directionN', {
+            dir:
+              editor.meta.readingDirection === 'rtl'
+                ? t('lib.directionRtl')
+                : editor.meta.readingDirection === 'ttb'
+                  ? t('lib.directionTtb')
+                  : t('lib.directionLtr'),
+          })}
+        </span>
+        {editor.pendingBytes() > 0 && <span>{t('ed.pending', { size: fmtBytes(editor.pendingBytes()) })}</span>}
+        {st && <span>{t('ed.fileSize', { size: fmtBytes(st.physicalSize) })}</span>}
         {st && worthCompacting(st) && (
           <span
             className={`link ${st.garbageRatio > 0.25 ? 'warn' : ''}`}
-            title={`文件中有 ${(st.garbageRatio * 100).toFixed(0)}% 是历史版本数据，点击整理`}
+            title={t('ed.garbageRatio', { n: (st.garbageRatio * 100).toFixed(0) })}
             onClick={() => void compact()}
           >
-            可整理 {fmtBytes(st.garbageBytes)}
+            {t('ed.compactable', { size: fmtBytes(st.garbageBytes) })}
           </span>
         )}
         <div className="spacer" />
-        <span className="dim">拖动排序 · Alt+←/→ 移动 · Del 删除 · Space 预览 · Ctrl+S 保存</span>
+        <span className="dim">{t('ed.statusHint')}</span>
       </div>
 
       {preview !== null && pages[preview] && <Preview editor={editor} index={preview} onClose={() => setPreview(null)} onNav={setPreview} />}
@@ -831,34 +860,35 @@ function worthCompacting(st: { garbageBytes: number; garbageRatio: number }) {
 }
 
 function PageInfo({ editor, index }: { editor: Editor; index: number }) {
+  const { t } = useT();
   const p = editor.pages[index];
   const s = p.src.kind === 'new' ? p.src : p.src.entry;
   const bytes = p.src.kind === 'new' ? p.src.bytes.length : p.src.entry.rawLen;
   return (
     <div className="page-info">
-      <div className="insp-label">第 {index + 1} 页</div>
+      <div className="insp-label">{t('reader.pageN', { n: index + 1 })}</div>
       <table className="kv">
         <tbody>
           <tr>
-            <th>尺寸</th>
+            <th>{t('ed.dimensions')}</th>
             <td>
               {s.width} × {s.height}
             </td>
           </tr>
           <tr>
-            <th>编码</th>
+            <th>{t('ed.tabEncoding')}</th>
             <td>{(IMAGE_EXT[s.icodec as keyof typeof IMAGE_EXT] ?? '?').toUpperCase()}</td>
           </tr>
           <tr>
-            <th>大小</th>
+            <th>{t('lib.size')}</th>
             <td>{fmtBytes(bytes)}</td>
           </tr>
           <tr>
-            <th>状态</th>
-            <td>{p.src.kind === 'new' ? '新增（未保存）' : '已存储'}</td>
+            <th>{t('ed.status')}</th>
+            <td>{p.src.kind === 'new' ? t('ed.newUnsaved') : t('ed.stored')}</td>
           </tr>
           <tr>
-            <th>页面 ID</th>
+            <th>{t('ed.pageId')}</th>
             <td className="mono">{p.pageId}</td>
           </tr>
         </tbody>
@@ -868,6 +898,7 @@ function PageInfo({ editor, index }: { editor: Editor; index: number }) {
 }
 
 function Preview({ editor, index, onClose, onNav }: { editor: Editor; index: number; onClose: () => void; onNav: (i: number) => void }) {
+  const { t } = useT();
   const [url, setUrl] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -889,7 +920,7 @@ function Preview({ editor, index, onClose, onNav }: { editor: Editor; index: num
   }, [editor, index]);
   return (
     <div className="preview" onClick={onClose}>
-      {err ? <div className="center-msg">此页损坏：{err}</div> : url && <img src={url} alt="" onClick={(e) => e.stopPropagation()} />}
+      {err ? <div className="center-msg">{t('ed.pageBroken', { error: err })}</div> : url && <img src={url} alt="" onClick={(e) => e.stopPropagation()} />}
       <div className="preview-bar" onClick={(e) => e.stopPropagation()}>
         <button className="btn" disabled={index === 0} onClick={() => onNav(index - 1)}>
           ‹
@@ -901,7 +932,7 @@ function Preview({ editor, index, onClose, onNav }: { editor: Editor; index: num
           ›
         </button>
         <button className="btn" onClick={onClose}>
-          关闭
+          {t('common.close')}
         </button>
       </div>
     </div>

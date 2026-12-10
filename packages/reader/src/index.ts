@@ -6,3 +6,4 @@ export { Reader, DEFAULT_SETTINGS, buildSpreads, type ReaderProps, type ReaderSe
 export { Icon } from './icons';
 export { externalNav, setExternalNav, type ExternalNav } from './external';
 export { nextInSeries, seriesStem, type SeriesItem } from './series';
+export { setReaderLang, getReaderLang, type ReaderLang } from './i18n';

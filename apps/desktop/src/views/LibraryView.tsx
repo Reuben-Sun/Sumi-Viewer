@@ -12,6 +12,7 @@ import { Ico } from '../ui/icons';
 import { Menu, useMenu } from '../ui/Menu';
 import { ShellExtPanel } from './ShellExtPanel';
 import { useTheme, theme, type ThemeMode } from '../lib/theme';
+import { i18n, LANGS, LANG_NAMES, useT } from '../lib/i18n';
 import {
   loadCollapsed,
   sameFilter,
@@ -25,6 +26,7 @@ import {
 } from '../lib/viewState';
 
 export function Cover({ item, className, progress }: { item: LibraryItem; className?: string; progress?: number }) {
+  const { t } = useT();
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
@@ -39,7 +41,7 @@ export function Cover({ item, className, progress }: { item: LibraryItem; classN
       <span className={`kind-badge kind-${item.kind}`}>
         {item.kind === 'mcomic' ? 'MC' : item.kind === 'image' ? 'IMG' : item.kind.toUpperCase()}
       </span>
-      {item.missing && <span className="missing-badge">文件缺失</span>}
+      {item.missing && <span className="missing-badge">{t('lib.missing')}</span>}
       {progress !== undefined && progress > 0 && (
         <div className={`cover-progress ${progress >= 1 ? 'done' : ''}`}>
           <div style={{ width: `${Math.min(1, progress) * 100}%` }} />
@@ -76,8 +78,8 @@ export function Stars({
     <div
       className={`stars ${size} ${readOnly ? 'readonly' : ''}`}
       role={readOnly ? 'img' : 'radiogroup'}
-      aria-label={title ?? '评分'}
-      title={title ?? (v ? `${v} 星` : '未评分')}
+      aria-label={title ?? 'rating'}
+      title={title ?? (v ? `${v} ★` : '—')}
     >
       {STARS.map((n) => (
         <button
@@ -88,7 +90,7 @@ export function Stars({
           tabIndex={readOnly ? -1 : 0}
           role={readOnly ? undefined : 'radio'}
           aria-checked={readOnly ? undefined : v === n}
-          aria-label={`${n} 星`}
+          aria-label={`${n} ★`}
           onMouseEnter={() => !readOnly && setHover(n)}
           onMouseLeave={() => !readOnly && setHover(0)}
           onClick={(e) => {
@@ -137,6 +139,7 @@ function sortItems(items: LibraryItem[], key: SortKey, filter: Filter) {
 
 export function LibraryView() {
   const app = useApp();
+  const { t } = useT();
   const data = useLibrary();
   // 打开阅读器/编辑器会卸载本组件；从 viewState 恢复，返回时仍停在原来的文件夹/标签
   const [filter, setFilter] = useState<Filter>(() => {
@@ -257,12 +260,12 @@ export function LibraryView() {
   };
 
   const open = (it: LibraryItem) => {
-    if (it.missing) return app.toast('文件已移动或删除，请重新扫描', 'error');
+    if (it.missing) return app.toast(t('lib.missingToast'), 'error');
     app.openReader(it.path);
   };
 
   const removeSel = async (ids: string[]) => {
-    const r = await app.confirm(`从资料库中移除 ${ids.length} 项？`, '只移除索引，不会删除文件。', ['移除', '取消']);
+    const r = await app.confirm(t('lib.removeTitle', { n: ids.length }), t('lib.removeDetail'), [t('common.remove'), t('common.cancel')]);
     if (r === 0) {
       library.removeItems(ids);
       setSel(new Set());
@@ -273,7 +276,7 @@ export function LibraryView() {
     const paths = await sumi.dialog.open({
       properties: ['openFile', 'multiSelections'],
       filters: [
-        { name: '漫画 / PDF / 图片', extensions: ['mcomic', 'pdf', 'cbz', 'zip', 'png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'bmp', 'jxl'] },
+        { name: t('lib.filterImages'), extensions: ['mcomic', 'pdf', 'cbz', 'zip', 'png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'bmp', 'jxl'] },
       ],
     });
     if (paths.length) await app.openPaths(paths);
@@ -287,7 +290,7 @@ export function LibraryView() {
     const paths = await sumi.dialog.open({
       properties: ['openFile', 'multiSelections'],
       filters: [
-        { name: '图片 / CBZ / PDF', extensions: ['png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'bmp', 'cbz', 'zip', 'pdf'] },
+        { name: t('lib.filterImport'), extensions: ['png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'bmp', 'cbz', 'zip', 'pdf'] },
       ],
     });
     if (paths.length) await app.newFromPaths(paths);
@@ -296,7 +299,7 @@ export function LibraryView() {
     const paths = await sumi.dialog.open({ properties: ['openDirectory'] });
     if (paths[0]) {
       await library.addFolder(paths[0]);
-      app.toast('文件夹已加入资料库', 'ok');
+      app.toast(t('lib.folderAdded'), 'ok');
     }
   };
 
@@ -311,7 +314,7 @@ export function LibraryView() {
     const paths = await sumi.dialog.open({
       properties: ['openFile', 'multiSelections'],
       filters: [
-        { name: '压缩包 / 图片 / PDF', extensions: ['zip', 'cbz', 'pdf', 'png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'bmp'] },
+        { name: t('lib.filterArchive'), extensions: ['zip', 'cbz', 'pdf', 'png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'bmp'] },
       ],
     });
     if (paths.length) await app.openPaths(paths, { outputDir: dir });
@@ -334,22 +337,26 @@ export function LibraryView() {
     }
     const ids = sel.has(it.id) ? [...sel] : [it.id];
     menu.open(e, [
-      { label: '阅读', onClick: () => open(it) },
+      { label: t('lib.read'), onClick: () => open(it) },
       it.kind === 'mcomic'
-        ? { label: '编辑', onClick: () => void app.openEditor(it.path) }
-        : { label: '转换为 MCOMIC…', onClick: () => void app.newFromPaths([it.path]) },
+        ? { label: t('lib.edit'), onClick: () => void app.openEditor(it.path) }
+        : { label: t('lib.convertToMcomic'), onClick: () => void app.newFromPaths([it.path]) },
       { sep: true },
-      { label: it.favorite ? '取消收藏' : '收藏', onClick: () => library.patchItem(it.id, { favorite: !it.favorite }) },
+      { label: it.favorite ? t('lib.unfavorite') : t('lib.favorite'), onClick: () => library.patchItem(it.id, { favorite: !it.favorite }) },
       // 评分：单选改这一本，多选一起打
       ...[5, 4, 3, 2, 1].map((n) => ({
-        label: `${'★'.repeat(n)}${'☆'.repeat(5 - n)}${ids.length > 1 ? `　${ids.length} 项` : ''}`,
+        label: `${'★'.repeat(n)}${'☆'.repeat(5 - n)}${ids.length > 1 ? `　${t('lib.rateMany', { n: ids.length })}` : ''}`,
         onClick: () => library.setRating(ids, n),
       })),
-      ...(it.rating ? [{ label: '清除评分', onClick: () => library.setRating(ids, 0) }] : []),
-      { label: '重新读取元数据', onClick: () => void library.refresh(it.path) },
-      { label: '在文件夹中显示', onClick: () => void sumi.shell.show(it.path) },
+      ...(it.rating ? [{ label: t('lib.clearRating'), onClick: () => library.setRating(ids, 0) }] : []),
+      { label: t('lib.rereadMeta'), onClick: () => void library.refresh(it.path) },
+      { label: t('lib.revealInFolder'), onClick: () => void sumi.shell.show(it.path) },
       { sep: true },
-      { label: ids.length > 1 ? `从资料库移除 ${ids.length} 项` : '从资料库移除', danger: true, onClick: () => void removeSel(ids) },
+      {
+        label: ids.length > 1 ? t('lib.removeManyFromLibrary', { n: ids.length }) : t('lib.removeFromLibrary'),
+        danger: true,
+        onClick: () => void removeSel(ids),
+      },
     ]);
   };
 
@@ -386,7 +393,7 @@ export function LibraryView() {
       <div
         className={`side-item ${sameFilter(f, filter) ? 'active' : ''}`}
         onClick={() => pickFilter(f)}
-        title={fullPath ? `${fullPath}\n${count ?? 0} 本` : text}
+        title={fullPath ? `${fullPath}\n${t('lib.bookCount', { n: count ?? 0 })}` : text ? text : undefined}
       >
         {icon}
         <span className="side-label">{label}</span>
@@ -399,7 +406,7 @@ export function LibraryView() {
     const shut = collapsed.includes(k);
     return (
       <div className={`side-section foldable ${shut ? 'shut' : ''}`}>
-        <button className="side-fold" onClick={() => flipSection(k)} aria-expanded={!shut} title={shut ? '展开' : '收起'}>
+        <button className="side-fold" onClick={() => flipSection(k)} aria-expanded={!shut} title={shut ? t('common.expand') : t('common.collapse')}>
           <span className="side-chevron">{Ico.back}</span>
           {label}
           {shut && <span className="side-fold-count">{count}</span>}
@@ -411,11 +418,11 @@ export function LibraryView() {
   const MoreRow = ({ k, hidden }: { k: SectionKey; hidden: number }) =>
     showAll.includes(k) ? (
       <div className="side-more" onClick={() => setShowAll((a) => a.filter((x) => x !== k))}>
-        收起
+        {t('common.collapse')}
       </div>
     ) : hidden > 0 && !collapsed.includes(k) ? (
       <div className="side-more" onClick={() => setShowAll((a) => [...a, k])}>
-        更多 {hidden}
+        {t('common.more', { n: hidden })}
       </div>
     ) : null;
 
@@ -425,7 +432,7 @@ export function LibraryView() {
       ['mcomic', 'MCOMIC', Ico.file],
       ['pdf', 'PDF', Ico.file],
       ['cbz', 'CBZ', Ico.file],
-      ['image', '单张图片', Ico.image],
+      ['image', t('lib.singleImage'), Ico.image],
     ] as const
   ).filter(([k]) => counts[k] > 0 || (filter.k === 'kind' && filter.v === k));
   const kindView = sectionRows([...kindRows], (r) => r[0], {
@@ -469,44 +476,44 @@ export function LibraryView() {
         <div className="brand">
           <span className="brand-mark">墨</span> Sumi Viewer
         </div>
-        <div className="side-section">资料库</div>
-        <SideItem f={{ k: 'all' }} label="全部" count={counts.all} icon={Ico.grid} />
-        <SideItem f={{ k: 'recent' }} label="最近阅读" count={counts.recent} icon={Ico.clock} />
-        <SideItem f={{ k: 'reading' }} label="阅读中" count={counts.reading} icon={Ico.book} />
-        <SideItem f={{ k: 'fav' }} label="收藏" count={counts.fav} icon={Ico.star} />
-        {counts.missing > 0 && <SideItem f={{ k: 'missing' }} label="文件缺失" count={counts.missing} icon={Ico.warn} />}
-        <SectionHead k="folders" label="文件夹" count={data.folders.length}>
-          <button className="icon-btn small" title="添加监视文件夹" onClick={addFolder}>
+        <div className="side-section">{t('lib.librarySection')}</div>
+        <SideItem f={{ k: 'all' }} label={t('lib.all')} count={counts.all} icon={Ico.grid} />
+        <SideItem f={{ k: 'recent' }} label={t('lib.recent')} count={counts.recent} icon={Ico.clock} />
+        <SideItem f={{ k: 'reading' }} label={t('lib.reading')} count={counts.reading} icon={Ico.book} />
+        <SideItem f={{ k: 'fav' }} label={t('lib.favorites')} count={counts.fav} icon={Ico.star} />
+        {counts.missing > 0 && <SideItem f={{ k: 'missing' }} label={t('lib.missing')} count={counts.missing} icon={Ico.warn} />}
+        <SectionHead k="folders" label={t('lib.folders')} count={data.folders.length}>
+          <button className="icon-btn small" title={t('lib.addWatchedFolder')} onClick={addFolder}>
             {Ico.plus}
           </button>
         </SectionHead>
         {folderView.shown.map((f) => (
           <div key={f} className="side-folder">
             <SideItem f={{ k: 'folder', v: f }} label={basename(f)} icon={Ico.folder} count={folderN[f]} fullPath={f} />
-            <button className="icon-btn small" title="在此文件夹导入（zip 转出的 .mcomic 放这里）" onClick={() => void importIntoFolder(f)}>
+            <button className="icon-btn small" title={t('lib.importIntoFolder')} onClick={() => void importIntoFolder(f)}>
               {Ico.plus}
             </button>
-            <button className="icon-btn small" title="移除文件夹（不删除文件）" onClick={() => library.removeFolder(f)}>
+            <button className="icon-btn small" title={t('lib.removeFolder')} onClick={() => library.removeFolder(f)}>
               {Ico.x}
             </button>
           </div>
         ))}
         {!data.folders.length && !collapsed.includes('folders') && (
           <div className="side-hint" onClick={addFolder}>
-            添加文件夹后自动扫描其中的 .mcomic / .pdf / .cbz
+            {t('lib.addFolderHint')}
           </div>
         )}
         {/* 只列出资料库里实际存在的格式；正在筛选的格式即使变空也保留，避免当前项凭空消失 */}
-        {kindRows.length > 0 && <SectionHead k="kind" label="格式" count={kindRows.length} />}
+        {kindRows.length > 0 && <SectionHead k="kind" label={t('lib.formats')} count={kindRows.length} />}
         {kindView.shown.map(([k, label, icon]) => (
           <SideItem key={k} f={{ k: 'kind', v: k }} label={label} count={counts[k]} icon={icon} />
         ))}
-        {series.length > 0 && <SectionHead k="series" label="系列" count={series.length} />}
+        {series.length > 0 && <SectionHead k="series" label={t('lib.series')} count={series.length} />}
         {seriesView.shown.map(([sv, c]) => (
           <SideItem key={sv} f={{ k: 'series', v: sv }} label={sv} count={c} icon={Ico.stack} />
         ))}
         {series.length > 0 && <MoreRow k="series" hidden={seriesView.hidden} />}
-        {ratedTotal > 0 && <SectionHead k="rating" label="评分" count={ratedTotal} />}
+        {ratedTotal > 0 && <SectionHead k="rating" label={t('lib.ratings')} count={ratedTotal} />}
         {ratedTotal > 0 &&
           [...STARS]
             .reverse()
@@ -520,7 +527,7 @@ export function LibraryView() {
                 />
               </div>
             ))}
-        {tags.length > 0 && <SectionHead k="tags" label="标签" count={tags.length} />}
+        {tags.length > 0 && <SectionHead k="tags" label={t('lib.tags')} count={tags.length} />}
         {tagView.shown.map(([t, c]) => (
           <SideItem key={t} f={{ k: 'tag', v: t }} label={t} count={c} icon={<span className="tag-dot" style={{ background: data.tagColors[t] ?? '#7a7d87' }} />} />
         ))}
@@ -531,15 +538,15 @@ export function LibraryView() {
         <div className="toolbar">
           <div className="search">
             {Ico.search}
-            <input placeholder="搜索标题、作者、系列、标签…" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input placeholder={t('lib.searchPlaceholder')} value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
           <select className="select" value={data.sort} onChange={(e) => library.update((d) => ({ ...d, sort: e.target.value as SortKey }))}>
-            <option value="added">添加时间</option>
-            <option value="opened">最近阅读</option>
-            <option value="title">标题</option>
-            <option value="series">系列 / 卷</option>
-            <option value="size">文件大小</option>
-            <option value="rating">评分</option>
+            <option value="added">{t('lib.sortAdded')}</option>
+            <option value="opened">{t('lib.sortOpened')}</option>
+            <option value="title">{t('lib.sortTitle')}</option>
+            <option value="series">{t('lib.sortSeries')}</option>
+            <option value="size">{t('lib.sortSize')}</option>
+            <option value="rating">{t('lib.sortRating')}</option>
           </select>
           <input
             type="range"
@@ -548,7 +555,7 @@ export function LibraryView() {
             max={300}
             value={data.thumbSize}
             onChange={(e) => library.update((d) => ({ ...d, thumbSize: Number(e.target.value) }))}
-            title="缩略图大小"
+            title={t('lib.thumbSize')}
           />
           <div className="spacer" />
           {scanning && (
@@ -556,29 +563,29 @@ export function LibraryView() {
               {scanning.label} {scanning.total ? `${scanning.done}/${scanning.total}` : '…'}
             </span>
           )}
-          <button className="icon-btn" onClick={() => void library.scan()} disabled={!!scanning} title="重新扫描文件夹">
+          <button className="icon-btn" onClick={() => void library.scan()} disabled={!!scanning} title={t('lib.rescan')}>
             {Ico.refresh}
           </button>
           {outputDir && (
             <span className="scan-status" title={outputDir}>
-              导入到 {basename(outputDir)}
+              {t('lib.importingInto', { name: basename(outputDir) })}
             </span>
           )}
           <button className="btn ghost" onClick={openFiles}>
-            {Ico.open} 打开
+            {Ico.open} {t('lib.open')}
           </button>
           <button
             className="btn primary"
             onClick={(e) =>
               menu.open(e, [
-                { label: '从图片文件夹…', onClick: () => void importDir() },
-                { label: '从图片 / CBZ / PDF 文件…', onClick: () => void importFiles() },
+                { label: t('lib.fromImageFolder'), onClick: () => void importDir() },
+                { label: t('lib.fromImageFiles'), onClick: () => void importFiles() },
               ])
             }
           >
-            {Ico.plus} 新建漫画
+            {Ico.plus} {t('lib.newComic')}
           </button>
-          <button className="icon-btn" title="设置" onClick={() => setShowSettings(true)}>
+          <button className="icon-btn" title={t('lib.settings')} onClick={() => setShowSettings(true)}>
             {Ico.gear}
           </button>
         </div>
@@ -586,17 +593,17 @@ export function LibraryView() {
         {items.length === 0 ? (
           <div className="empty">
             <div className="empty-mark">墨</div>
-            <p>{data.items.length ? '没有匹配的项目' : '资料库为空'}</p>
-            <p className="dim">拖入 .mcomic / PDF / CBZ 文件，或图片文件夹以新建漫画</p>
+            <p>{data.items.length ? t('lib.noMatch') : t('lib.empty')}</p>
+            <p className="dim">{t('lib.emptyHint')}</p>
             <div className="row">
               <button className="btn" onClick={openFiles}>
-                打开文件
+                {t('lib.openFile')}
               </button>
               <button className="btn" onClick={addFolder}>
-                添加文件夹
+                {t('lib.addFolder')}
               </button>
               <button className="btn primary" onClick={importDir}>
-                从图片文件夹新建
+                {t('lib.newFromImageFolder')}
               </button>
             </div>
           </div>
@@ -626,7 +633,11 @@ export function LibraryView() {
                   </div>
                   <div className="card-sub">
                     {data.showStars && starsOf(it.rating) > 0 && <Stars value={it.rating} size="sm" readOnly />}
-                    {it.error ? <span className="err">无法读取</span> : `${it.pageCount} 页${it.author.length ? ' · ' + it.author.join(', ') : ''}`}
+                    {it.error
+                      ? <span className="err">{t('lib.unreadable')}</span>
+                      : it.author.length
+                        ? t('lib.pageCountAuthor', { n: it.pageCount, author: it.author.join(', ') })
+                        : t('lib.pageCount', { n: it.pageCount })}
                   </div>
                 </div>
               );
@@ -643,23 +654,24 @@ export function LibraryView() {
         ) : (
           data.items.length > 0 && (
             <div className="insp-empty">
-              <p>选择一本查看详情</p>
+              <p>{t('lib.selectHint')}</p>
               <p className="dim">
-                共 {data.items.length} 本 · {fmtBytes(data.items.reduce((a, b) => a + b.size, 0))}
+                {t('lib.summary', { n: data.items.length, size: fmtBytes(data.items.reduce((a, b) => a + b.size, 0)) })}
               </p>
             </div>
           )
         )}
       </aside>
-      {dragOver && <div className="drop-hint">松开以添加到资料库 / 新建漫画</div>}
+      {dragOver && <div className="drop-hint">{t('lib.dropHint')}</div>}
       {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} />}
       <Menu state={menu} />
     </div>
   );
 }
 
-function TagEditor({ tags, onChange }: { tags: string[]; onChange: (t: string[]) => void }) {
+function TagEditor({ tags, onChange }: { tags: string[]; onChange: (tags: string[]) => void }) {
   const data = useLibrary();
+  const { t } = useT();
   const [v, setV] = useState('');
   const [hi, setHi] = useState(0);
   // 输入时有匹配就给匹配，没输入就给最近用过的几个
@@ -693,7 +705,7 @@ function TagEditor({ tags, onChange }: { tags: string[]; onChange: (t: string[])
         ))}
         <input
           value={v}
-          placeholder="添加标签…"
+          placeholder={t('lib.tagAdd')}
           onChange={(e) => {
             setV(e.target.value);
             setHi(0);
@@ -722,7 +734,7 @@ function TagEditor({ tags, onChange }: { tags: string[]; onChange: (t: string[])
       </div>
       {sugg.length > 0 && (
         <div className="tag-sugg">
-          <span className="tag-sugg-hint">{v ? '匹配' : '最近用过'}</span>
+          <span className="tag-sugg-hint">{v ? t('lib.tagMatch') : t('lib.tagRecent')}</span>
           {sugg.map((t, i) => (
             <button
               key={t}
@@ -744,6 +756,7 @@ function TagEditor({ tags, onChange }: { tags: string[]; onChange: (t: string[])
 
 function Inspector({ item }: { item: LibraryItem }) {
   const app = useApp();
+  const { t } = useT();
   const [note, setNote] = useState(item.note ?? '');
   const noteRef = useRef(item.id);
   useEffect(() => {
@@ -760,20 +773,20 @@ function Inspector({ item }: { item: LibraryItem }) {
       <div className="insp-title">{item.title}</div>
       <div className="insp-actions">
         <button className="btn primary" onClick={() => app.openReader(item.path)} disabled={!readable}>
-          {Ico.book} 阅读
+          {Ico.book} {t('lib.read')}
         </button>
         {item.kind === 'mcomic' ? (
           <button className="btn ghost" onClick={() => void app.openEditor(item.path)} disabled={item.missing}>
-            {Ico.edit} 编辑
+            {Ico.edit} {t('lib.edit')}
           </button>
         ) : (
           <button className="btn ghost" onClick={() => void app.newFromPaths([item.path])} disabled={item.missing}>
-            {Ico.edit} 转换
+            {Ico.edit} {t('rd.convert')}
           </button>
         )}
         <button
           className={`icon-btn ${item.favorite ? 'on' : ''}`}
-          title="收藏"
+          title={t('lib.favorite')}
           onClick={() => library.patchItem(item.id, { favorite: !item.favorite })}
         >
           {Ico.star}
@@ -783,16 +796,18 @@ function Inspector({ item }: { item: LibraryItem }) {
         <Stars
           value={item.rating}
           size="lg"
-          title={item.rating ? `${item.rating} 星 · 再次点击同一颗可清除` : '点击星星评分（1–5）'}
+          title={item.rating ? t('lib.ratingTooltip', { n: item.rating ?? 0 }) : t('lib.rateHint')}
           onChange={(v) => library.setRating([item.id], v)}
         />
-        <span className="insp-rating-text">{starsOf(item.rating) ? `${item.rating} 星` : '未评分'}</span>
+        <span className="insp-rating-text">
+          {starsOf(item.rating) ? t('lib.starCount', { n: item.rating ?? 0 }) : t('lib.unrated')}
+        </span>
       </div>
-      <div className="insp-label">标签（资料库）</div>
+      <div className="insp-label">{t('lib.tagLibrary')}</div>
       <TagEditor tags={item.tags} onChange={(tags) => library.patchItem(item.id, { tags })} />
       {item.fileTags.length > 0 && (
         <>
-          <div className="insp-label">文件内标签</div>
+          <div className="insp-label">{t('lib.tagInFile')}</div>
           <div className="tag-editor readonly">
             {item.fileTags.map((t) => (
               <span key={t} className="chip dim">
@@ -806,87 +821,84 @@ function Inspector({ item }: { item: LibraryItem }) {
         <div className="sync-note">
           <span className="sync-dot" />
           <span className="sync-text">
-            {item.kind === 'mcomic' ? '标签尚未写入文件' : '标签尚未写入随行文件'}
+            {item.kind === 'mcomic' ? t('lib.tagNotWritten') : t('lib.tagNotWrittenSidecar')}
           </span>
           <button
             className="link-btn"
             title={
-              item.kind === 'mcomic'
-                ? '把资料库标签写进文件内的 meta.tags（快存，只追加不重写）'
-                : '把资料库标签写进同目录的 .sumi.json（不改动原文件，标签随文件走）'
+              item.kind === 'mcomic' ? t('lib.tagWriteBackTitle') : t('lib.tagWriteBackSidecarTitle')
             }
             onClick={() => void app.writeBackTags([item])}
           >
-            写回文件
+            {t('lib.writeBack')}
           </button>
         </div>
       )}
-      <div className="insp-label">备注</div>
+      <div className="insp-label">{t('lib.note')}</div>
       <textarea
         className="note"
         value={note}
         onChange={(e) => setNote(e.target.value)}
         onBlur={() => library.patchItem(item.id, { note })}
-        placeholder="写点什么…"
+        placeholder={t('lib.notePlaceholder')}
       />
       <table className="kv">
         <tbody>
           {item.author.length > 0 && (
             <tr>
-              <th>作者</th>
+              <th>{t('lib.author')}</th>
               <td>{item.author.join(', ')}</td>
             </tr>
           )}
           {item.series && (
             <tr>
-              <th>系列</th>
-              <td>
-                {item.series}
-                {item.volume ? ` · 第 ${item.volume} 卷` : ''}
-              </td>
+              <th>{t('lib.series')}</th>
+              <td>{item.volume ? t('lib.seriesVolume', { series: item.series, volume: item.volume }) : item.series}</td>
             </tr>
           )}
           <tr>
-            <th>格式</th>
+            <th>{t('lib.format')}</th>
             <td>{item.kind.toUpperCase()}</td>
           </tr>
           <tr>
-            <th>页数</th>
+            <th>{t('lib.pages')}</th>
             <td>{item.pageCount}</td>
           </tr>
           <tr>
-            <th>方向</th>
-            <td>{item.direction === 'rtl' ? '右→左' : item.direction === 'ttb' ? '条漫' : '左→右'}</td>
+            <th>{t('lib.direction')}</th>
+            <td>
+              {item.direction === 'rtl' ? t('lib.directionRtl') : item.direction === 'ttb' ? t('lib.directionTtb') : t('lib.directionLtr')}
+            </td>
           </tr>
           <tr>
-            <th>大小</th>
+            <th>{t('lib.size')}</th>
             <td>{fmtBytes(item.size)}</td>
           </tr>
           <tr>
-            <th>进度</th>
-            <td>{pr ? `${pr.page + 1} / ${pr.pageCount}` : '未读'}</td>
+            <th>{t('lib.progress')}</th>
+            <td>{pr ? t('lib.progressValue', { page: pr.page + 1, total: pr.pageCount }) : t('lib.notStarted')}</td>
           </tr>
           <tr>
-            <th>评分</th>
-            <td>{starsOf(item.rating) ? `${item.rating} / 5` : '—'}</td>
+            <th>{t('lib.ratingLabel')}</th>
+            <td>{starsOf(item.rating) ? t('lib.ratingValue', { n: item.rating ?? 0 }) : '—'}</td>
           </tr>
           <tr>
-            <th>添加</th>
+            <th>{t('lib.added')}</th>
             <td>{fmtDate(item.addedAt)}</td>
           </tr>
           <tr>
-            <th>最近阅读</th>
+            <th>{t('lib.lastOpened')}</th>
             <td>{fmtDate(item.lastOpenedAt)}</td>
           </tr>
           <tr>
-            <th>路径</th>
-            <td className="path" onClick={() => void sumi.shell.show(item.path)} title="在文件夹中显示">
+            <th>{t('lib.path')}</th>
+            <td className="path" onClick={() => void sumi.shell.show(item.path)} title={t('lib.revealInFolder')}>
               {item.path}
             </td>
           </tr>
           {item.error && (
             <tr>
-              <th>错误</th>
+              <th>{t('lib.error')}</th>
               <td className="err">{item.error}</td>
             </tr>
           )}
@@ -898,6 +910,7 @@ function Inspector({ item }: { item: LibraryItem }) {
 
 function MultiInspector({ items, onRemove }: { items: LibraryItem[]; onRemove: () => void }) {
   const app = useApp();
+  const { t } = useT();
   const data = useLibrary();
   const [tag, setTag] = useState('');
   // 选中项评分一致时才在星星上显示出来，否则留空（避免"看着是 0 星、下面写 3 星"）
@@ -925,26 +938,26 @@ function MultiInspector({ items, onRemove }: { items: LibraryItem[]; onRemove: (
           </div>
         ))}
       </div>
-      <div className="insp-title">已选择 {items.length} 本</div>
+      <div className="insp-title">{t('lib.selectedCount', { n: items.length })}</div>
       <div className="dim">{fmtBytes(items.reduce((a, b) => a + b.size, 0))}</div>
-      <div className="insp-label">批量添加标签</div>
+      <div className="insp-label">{t('lib.batchTags')}</div>
       <div className="row">
         <input
           className="input"
           value={tag}
           onChange={(e) => setTag(e.target.value)}
-          placeholder="标签名"
+          placeholder={t('lib.tagName')}
           onKeyDown={(e) => {
             if (e.key === 'Enter') addTag();
           }}
         />
         <button className="btn" onClick={() => addTag()}>
-          添加
+          {t('lib.tagNameAdd')}
         </button>
       </div>
       {batchSugg.length > 0 && (
         <div className="tag-sugg">
-          <span className="tag-sugg-hint">{tag ? '匹配' : '最近用过'}</span>
+          <span className="tag-sugg-hint">{tag ? t('lib.tagMatch') : t('lib.tagRecent')}</span>
           {batchSugg.map((t) => (
             <button key={t} className="chip sugg" onMouseDown={(e) => (e.preventDefault(), addTag(t))}>
               {t}
@@ -952,64 +965,82 @@ function MultiInspector({ items, onRemove }: { items: LibraryItem[]; onRemove: (
           ))}
         </div>
       )}
-      <div className="insp-label">批量评分</div>
+      <div className="insp-label">{t('lib.batchRating')}</div>
       <div className="insp-rating left">
         <Stars
           value={uniform ? items[0].rating : undefined}
           size="lg"
-          title={uniform ? '给选中的书一起打分' : '选中项评分不一致，点一颗即统一'}
+          title={uniform ? t('lib.rateSelection') : t('lib.rateSelectionMixed')}
           onChange={(v) => library.setRating(items.map((it) => it.id), v)}
         />
         <span className="insp-rating-text">
-          {uniform ? (starsOf(items[0].rating) ? `${items[0].rating} 星` : '未评分') : '评分不一致'}
+          {uniform ? (starsOf(items[0].rating) ? t('lib.starCount', { n: items[0].rating ?? 0 }) : t('lib.unrated')) : t('lib.ratingMixed')}
         </span>
       </div>
       <div className="insp-actions" style={{ marginTop: 16 }}>
         {items.some(needsWriteBack) && (
           <button
             className="btn"
-            title="只写回标签与文件不一致的那几本"
+            title={t('lib.writeBackOnlyChanged')}
             onClick={() => void app.writeBackTags(items.filter(needsWriteBack))}
           >
-            写回标签（{items.filter(needsWriteBack).length}）
+            {t('lib.writeBackTagsCount', { n: items.filter(needsWriteBack).length })}
           </button>
         )}
         <button className="btn" onClick={() => items.forEach((it) => library.patchItem(it.id, { favorite: true }))}>
-          {Ico.star} 收藏
+          {Ico.star} {t('lib.favorite')}
         </button>
         <button className="btn danger" onClick={onRemove}>
-          移除
+          {t('common.remove')}
         </button>
       </div>
     </div>
   );
 }
 
+/** 预设的名称与说明走 i18n：键在 messages 里（enc.presetXxx / enc.hintXxx） */
+const PRESET_LABEL = {
+  lossless: 'enc.presetLossless',
+  veryHigh: 'enc.presetVeryHigh',
+  high: 'enc.presetHigh',
+  balanced: 'enc.presetBalanced',
+  small: 'enc.presetSmall',
+} as const;
+const PRESET_HINT = {
+  lossless: 'enc.hintLossless',
+  veryHigh: 'enc.hintVeryHigh',
+  high: 'enc.hintHigh',
+  balanced: 'enc.hintBalanced',
+  small: 'enc.hintSmall',
+} as const;
+
 export function EncodeSettings({ value, onChange }: { value: EncodeOptions; onChange: (v: EncodeOptions) => void }) {
+  const { t } = useT();
   const set = (p: Partial<EncodeOptions>) => onChange({ ...value, ...p });
   const [advanced, setAdvanced] = useState(false);
   const preset = presetOf(value);
   const showQuality = value.codec !== 'original';
   const isLossless = value.quality >= 100;
+  const presetName = (k: QualityPreset) => t(PRESET_LABEL[k]);
 
   return (
     <div className="form">
       <label>
-        图像编码
+        {t('enc.codec')}
         <select className="select" value={value.codec} onChange={(e) => set({ codec: e.target.value as EncodeOptions['codec'] })}>
-          <option value="webp">WebP（推荐）</option>
-          <option value="jpeg">JPEG（兼容模式，旧设备）</option>
-          <option value="png">PNG（无损，体积大）</option>
-          <option value="original">保留原图（不转码）</option>
+          <option value="webp">{t('enc.webp')}</option>
+          <option value="jpeg">{t('enc.jpeg')}</option>
+          <option value="png">{t('enc.png')}</option>
+          <option value="original">{t('enc.original')}</option>
         </select>
       </label>
 
       {showQuality && (
         <div>
           <div className="field-head">
-            <span>质量</span>
+            <span>{t('enc.quality')}</span>
             <button className="link-btn" onClick={() => setAdvanced((a) => !a)}>
-              {advanced ? '收起' : '高级'}
+              {advanced ? t('enc.collapse') : t('enc.advanced')}
             </button>
           </div>
           <div className="preset-row">
@@ -1020,23 +1051,24 @@ export function EncodeSettings({ value, onChange }: { value: EncodeOptions; onCh
                 <button
                   key={k}
                   className={`preset ${active ? 'active' : ''}`}
-                  title={p.hint}
+                  title={t(PRESET_HINT[k])}
                   onClick={() => set({ quality: p.lossless ? 100 : p.quality })}
                 >
-                  {p.label}
+                  {presetName(k)}
                   <em>{p.lossless ? '100' : p.quality}</em>
                 </button>
               );
             })}
             {preset === 'custom' && (
-              <span className="preset custom" title="自定义数值">
-                自定义<em>{value.quality}</em>
+              <span className="preset custom" title={t('enc.customValue')}>
+                {t('enc.custom')}
+                <em>{value.quality}</em>
               </span>
             )}
           </div>
           <p className="dim small">
-            {preset === 'custom' ? '自定义数值：' : `${QUALITY_PRESETS[preset].label}：`}
-            {preset === 'custom' ? `${value.quality}（1–99 为有损，100 为无损）` : QUALITY_PRESETS[preset].hint}
+            {preset === 'custom' ? t('enc.customHint') : t('enc.presetPrefix', { preset: presetName(preset) })}
+            {preset === 'custom' ? t('enc.customRange', { n: value.quality }) : t(PRESET_HINT[preset])}
           </p>
           {advanced && (
             <label className="slider-row">
@@ -1047,7 +1079,7 @@ export function EncodeSettings({ value, onChange }: { value: EncodeOptions; onCh
                 value={value.quality}
                 onChange={(e) => set({ quality: Number(e.target.value) })}
               />
-              <span className="mono">{value.quality >= 100 ? '无损' : value.quality}</span>
+              <span className="mono">{value.quality >= 100 ? t('enc.lossless') : value.quality}</span>
             </label>
           )}
         </div>
@@ -1056,17 +1088,17 @@ export function EncodeSettings({ value, onChange }: { value: EncodeOptions; onCh
       {value.codec === 'webp' && !isLossless && (
         <label className="check">
           <input type="checkbox" checked={value.grayLossless} onChange={(e) => set({ grayLossless: e.target.checked })} />
-          黑白页自动尝试无损（与有损结果择小保存）
+          {t('enc.grayLossless')}
         </label>
       )}
       {value.codec === 'original' && (
-        <p className="dim small">不转码，直接存原图字节。仅支持 WebP / PNG / JPEG / AVIF / JXL 源；GIF、BMP 会被转码。</p>
+        <p className="dim small">{t('enc.originalNote')}</p>
       )}
 
       <label>
-        最长边上限
+        {t('enc.maxEdge')}
         <select className="select" value={value.maxEdge} onChange={(e) => set({ maxEdge: Number(e.target.value) })}>
-          <option value={0}>不缩放</option>
+          <option value={0}>{t('enc.noScale')}</option>
           <option value={4096}>4096 px</option>
           <option value={3200}>3200 px</option>
           <option value={2400}>2400 px</option>
@@ -1074,7 +1106,7 @@ export function EncodeSettings({ value, onChange }: { value: EncodeOptions; onCh
         </select>
       </label>
       <label>
-        PDF 导入分辨率
+        {t('enc.pdfDpi')}
         <select className="select" value={value.pdfDpi} onChange={(e) => set({ pdfDpi: Number(e.target.value) })}>
           <option value={120}>120 DPI</option>
           <option value={150}>150 DPI</option>
@@ -1083,12 +1115,16 @@ export function EncodeSettings({ value, onChange }: { value: EncodeOptions; onCh
           <option value={300}>300 DPI</option>
         </select>
       </label>
-      <p className="dim small">已是目标格式的图片不会二次转码；转码后反而更大时保留原图。设置只影响之后导入/插入/替换的页面。</p>
+      <p className="dim small">{t('enc.note')}</p>
     </div>
   );
 }
 
-const THEME_LABEL: Record<ThemeMode, string> = { system: '跟随系统', light: '浅色', dark: '深色' };
+const THEME_LABEL: Record<ThemeMode, 'set.themeSystem' | 'set.themeLight' | 'set.themeDark'> = {
+  system: 'set.themeSystem',
+  light: 'set.themeLight',
+  dark: 'set.themeDark',
+};
 const THEME_SWATCH: Record<ThemeMode, [string, string, string]> = {
   system: ['#ffffff', '#8b939f', '#16181c'],
   light: ['#f7f8fa', '#c9ced6', '#ffffff'],
@@ -1098,11 +1134,13 @@ const THEME_SWATCH: Record<ThemeMode, [string, string, string]> = {
 function SettingsDialog({ onClose }: { onClose: () => void }) {
   const data = useLibrary();
   const mode = useTheme();
+  const { t } = useT();
+  const langPref = i18n.pref;
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="dialog" onClick={(e) => e.stopPropagation()}>
-        <div className="dialog-title">设置</div>
-        <div className="dialog-section">外观</div>
+        <div className="dialog-title">{t('set.title')}</div>
+        <div className="dialog-section">{t('set.appearance')}</div>
         <div className="theme-pick">
           {(['system', 'light', 'dark'] as ThemeMode[]).map((m) => (
             <button key={m} className={mode === m ? 'active' : ''} onClick={() => theme.set(m)}>
@@ -1111,29 +1149,41 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
                   <i key={i} style={{ background: c }} />
                 ))}
               </span>
-              {THEME_LABEL[m]}
+              {t(THEME_LABEL[m])}
             </button>
           ))}
         </div>
+        <label className="lang-row">
+          {t('set.language')}
+          <select className="select" value={langPref} onChange={(e) => i18n.set(e.target.value as typeof langPref)}>
+            <option value="system">{t('set.langSystem')}</option>
+            {LANGS.map((l) => (
+              <option key={l} value={l}>
+                {LANG_NAMES[l]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="dim small">{t('set.languageNote')}</p>
         <ShellExtPanel />
-        <div className="dialog-section">资料库</div>
+        <div className="dialog-section">{t('set.librarySection')}</div>
         <label className="check">
           <input
             type="checkbox"
             checked={data.showStars}
             onChange={(e) => library.update((d) => ({ ...d, showStars: e.target.checked }))}
           />
-          在书封下显示星级
+          {t('set.showStars')}
         </label>
-        <p className="dim small">关闭时评分只在右侧详情里显示与编辑；侧栏的星级筛选不受影响。</p>
-        <div className="dialog-section">导入 / 新建默认编码</div>
+        <p className="dim small">{t('set.showStarsNote')}</p>
+        <div className="dialog-section">{t('set.importSection')}</div>
         <EncodeSettings value={data.encode} onChange={(encode) => library.update((d) => ({ ...d, encode }))} />
         <div className="row end">
           <button className="btn" onClick={() => library.update((d) => ({ ...d, encode: DEFAULT_ENCODE }))}>
-            恢复默认
+            {t('set.resetDefault')}
           </button>
           <button className="btn primary" onClick={onClose}>
-            完成
+            {t('set.done')}
           </button>
         </div>
       </div>

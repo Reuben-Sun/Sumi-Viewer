@@ -12,9 +12,16 @@ import { basename, bookKindOfPath, fmtBytes, joinPath, stem } from './lib/util';
 import { reserveUnique } from './lib/naming';
 import { concurrencyCap, initialConcurrency, runAdaptive } from './lib/parallel';
 import { encoderParallelism } from './lib/encode';
+import { t as tr } from './lib/i18n';
 import { LibraryView } from './views/LibraryView';
 import { ReaderView } from './views/ReaderView';
 import { EditorView } from './views/EditorView';
+
+/** 当前编码设置的简短标签：原图 / 无损 / q92 */
+function encodeQualityLabel(enc: { codec: string; quality: number }): string {
+  if (enc.codec === 'original') return tr('app.original');
+  return enc.quality >= 100 ? tr('app.lossless') : `q${enc.quality}`;
+}
 
 type Route =
   | { view: 'library' }
@@ -55,7 +62,7 @@ export function App() {
   }, []);
 
   const confirm = useCallback(
-    (message: string, detail?: string, buttons = ['确定', '取消']) =>
+    (message: string, detail?: string, buttons = [tr('common.ok'), tr('common.cancel')]) =>
       sumi.dialog.message({ type: 'question', message, detail, buttons, defaultId: 0, cancelId: buttons.length - 1, noLink: true }),
     [],
   );
@@ -64,20 +71,27 @@ export function App() {
   const leaveEditor = useCallback(async (): Promise<boolean> => {
     const ed = editorRef.current;
     if (!ed || !ed.dirty) return true;
-    const r = await confirm('有未保存的修改', `“${ed.meta.title || '未命名'}”的修改尚未保存。`, ['保存', '不保存', '取消']);
+    const r = await confirm(tr('app.unsavedTitle'), tr('app.unsavedDetail', { title: ed.meta.title || tr('common.unnamed') }), [
+      tr('common.save'),
+      tr('common.dontSave'),
+      tr('common.cancel'),
+    ]);
     if (r === 2) return false;
     if (r === 0) {
       try {
         if (ed.path) await ed.saveFast();
         else {
-          const p = await sumi.dialog.save({ defaultPath: `${ed.meta.title || '未命名'}.mcomic`, filters: [{ name: 'MCOMIC', extensions: ['mcomic'] }] });
+          const p = await sumi.dialog.save({
+            defaultPath: `${ed.meta.title || tr('common.unnamed')}.mcomic`,
+            filters: [{ name: 'MCOMIC', extensions: ['mcomic'] }],
+          });
           if (!p) return false;
           await ed.saveAs(p);
           await library.addFiles([p]);
         }
         if (ed.path) void library.refresh(ed.path);
       } catch (e) {
-        toast(`保存失败：${(e as Error).message}`, 'error');
+        toast(tr('app.saveFailed', { error: (e as Error).message }), 'error');
         return false;
       }
     }
@@ -123,9 +137,9 @@ export function App() {
         const ed = await Editor.open(ipcFS, path);
         editorRef.current = ed;
         setRoute({ view: 'editor', editor: ed, key: keyRef.current++ });
-        if (ed.readOnly) toast('此文件标记为只读归档，保存时需确认', 'info');
+        if (ed.readOnly) toast(tr('app.readOnlyOpened'), 'info');
       } catch (e) {
-        toast(`无法打开编辑：${(e as Error).message}`, 'error');
+        toast(tr('app.openEditorFailed', { error: (e as Error).message }), 'error');
       }
     },
     [leaveEditor, closeEditor, toast],
@@ -136,9 +150,9 @@ export function App() {
       if (!paths.length) return;
       if (!(await leaveEditor())) return;
       try {
-        const r = await busy('正在导入', (p) => importPaths(paths, library.data.encode, p));
+        const r = await busy(tr('app.importing'), (p) => importPaths(paths, library.data.encode, p));
         if (!r.pages.length) {
-          toast(`没有可导入的图片${r.errors.length ? '：' + r.errors[0] : ''}`, 'error');
+          toast(tr('app.noImportableImages', { detail: r.errors.length ? tr('app.errorSuffix', { error: r.errors[0] }) : '' }), 'error');
           return;
         }
         await closeEditor();
@@ -155,14 +169,18 @@ export function App() {
         editorRef.current = ed;
         setRoute({ view: 'editor', editor: ed, key: keyRef.current++ });
         const enc = library.data.encode;
-        const q = enc.codec === 'original' ? '原图' : enc.quality >= 100 ? '无损' : `q${enc.quality}`;
         toast(
-          `已导入 ${r.pages.length} 页（${enc.codec === 'original' ? '原图' : enc.codec.toUpperCase()} · ${q}）${r.errors.length ? `，${r.errors.length} 个错误` : ''}`,
+          tr('app.imageCount', {
+            n: r.pages.length,
+            codec: enc.codec === 'original' ? tr('app.original') : enc.codec.toUpperCase(),
+            q: encodeQualityLabel(enc),
+            errors: r.errors.length ? tr('app.errorsSuffix', { n: r.errors.length }) : '',
+          }),
           r.errors.length ? 'error' : 'ok',
         );
         if (r.errors.length) console.warn(r.errors);
       } catch (e) {
-        toast(`导入失败：${(e as Error).message}`, 'error');
+        toast(tr('app.importFailed', { error: (e as Error).message }), 'error');
       }
     },
     [busy, closeEditor, leaveEditor, toast],
@@ -192,15 +210,15 @@ export function App() {
     async (paths: string[], open: boolean, opts: { targetDir?: string; report?: (p: ImportProgress) => void } = {}) => {
       // 自己弹进度框时结束必须收掉，否则遮罩层会一直盖着界面
       const own = !opts.report;
-      const report = opts.report ?? ((p: ImportProgress) => setProgress({ label: '正在转换为 MCOMIC', p }));
+      const report = opts.report ?? ((p: ImportProgress) => setProgress({ label: tr('app.convertingToMcomic'), p }));
       const step = async <T,>(label: string, fn: () => Promise<T>): Promise<T> => {
         report({ stage: label, done: 0, total: 0 });
         return fn();
       };
       try {
-        const r = await step('正在分析', () => importPaths(paths, library.data.encode, opts.report));
+        const r = await step(tr('app.analyzing'), () => importPaths(paths, library.data.encode, opts.report));
         if (!r.pages.length) {
-          toast(`没有可转换的图片${r.errors.length ? '：' + r.errors[0] : ''}`, 'error');
+          toast(tr('app.noConvertibleImages', { detail: r.errors.length ? tr('app.errorSuffix', { error: r.errors[0] }) : '' }), 'error');
           return null;
         }
         const src = paths[0];
@@ -214,13 +232,19 @@ export function App() {
         } catch {
           /* 无封面时回落第 1 页 */
         }
-        const saved = await step('正在写入 MCOMIC', () => ed.saveAs(target));
+        const saved = await step(tr('app.writingMcomic'), () => ed.saveAs(target));
         await ed.close();
         await library.addFiles([target]);
         const enc = library.data.encode;
-        const q = enc.codec === 'original' ? '原图' : enc.quality >= 100 ? '无损' : `q${enc.quality}`;
         toast(
-          `已转为 ${basename(target)}：${r.pages.length} 页 · ${fmtBytes(saved.after)}（${enc.codec === 'original' ? '原图' : enc.codec.toUpperCase()} · ${q}）${r.errors.length ? `，${r.errors.length} 个错误` : ''}`,
+          tr('app.convertedOne', {
+            name: basename(target),
+            pages: r.pages.length,
+            size: fmtBytes(saved.after),
+            codec: enc.codec === 'original' ? tr('app.original') : enc.codec.toUpperCase(),
+            q: encodeQualityLabel(enc),
+            errors: r.errors.length ? tr('app.errorsSuffix', { n: r.errors.length }) : '',
+          }),
           r.errors.length ? 'error' : 'ok',
         );
         if (open) await openReader(target);
@@ -258,15 +282,19 @@ export function App() {
           const report = (stage: string, done: number, total: number, c = conc) => {
             conc = c;
             setProgress({
-              label: '正在转换',
+              label: tr('app.converting'),
               p: {
-                stage: `正在并行转换 ${archives.length} 本${c > 1 ? `（并行 ${c}）` : ''}${stage ? ` · ${stage}` : ''}`,
+                stage: tr('app.convertingParallel', {
+                  n: archives.length,
+                  parallel: c > 1 ? tr('app.parallelSuffix', { n: c }) : '',
+                  stage: stage ? ` · ${stage}` : '',
+                }),
                 done,
                 total,
               },
             });
           };
-          report('排队中', 0, archives.length);
+          report(tr('app.queued'), 0, archives.length);
           try {
             await runAdaptive(archives, {
               start,
@@ -282,19 +310,25 @@ export function App() {
                 }).finally(() => {
                   finished++;
                 }),
-              onDone: (d, c) => report('转换中', d, archives.length, c),
+              onDone: (d, c) => report(tr('app.convertingStage'), d, archives.length, c),
             });
           } finally {
             setProgress(null);
           }
-          toast(`已转换 ${archives.length} 本为 MCOMIC${targetDir ? `（放进 ${basename(targetDir)}）` : ''}`, 'ok');
+          toast(
+            tr('app.convertedMany', {
+              n: archives.length,
+              target: targetDir ? tr('app.convertedManyTarget', { name: basename(targetDir) }) : '',
+            }),
+            'ok',
+          );
         }
         if (rest.length) {
-          await busy('正在转换为 MCOMIC', () => convertOne(rest, archives.length === 0, { targetDir }));
+          await busy(tr('app.convertingToMcomic'), () => convertOne(rest, archives.length === 0, { targetDir }));
         }
       } catch (e) {
         setProgress(null);
-        toast(`转换失败：${(e as Error).message}`, 'error');
+        toast(tr('app.convertFailed', { error: (e as Error).message }), 'error');
       }
     },
     [busy, convertOne, toast],
@@ -319,7 +353,7 @@ export function App() {
       if (books.length) {
         await library.addFiles(books);
         if (books.length === 1) await openReader(books[0]);
-        else toast(`已添加 ${books.length} 本到资料库`, 'ok');
+        else toast(tr('app.addedToLibrary', { n: books.length }), 'ok');
       }
       // 单张图片直接读；多张图片按自然顺序作为一本临时“书”读
       if (images.length === 1) await openReader(images[0]);
@@ -357,11 +391,11 @@ export function App() {
   useEffect(() => {
     const t =
       route.view === 'editor'
-        ? `${route.editor.meta.title || stem(route.editor.path ?? '未命名')} — 编辑 — Sumi Viewer`
+        ? tr('app.editWindowTitle', { title: route.editor.meta.title || stem(route.editor.path ?? tr('common.unnamed')) })
         : route.view === 'reader'
-          ? `${stem(route.path)} — Sumi Viewer`
+          ? tr('app.readerWindowTitle', { title: stem(route.path) })
           : route.view === 'reader-images'
-            ? `${route.title ?? stem(route.paths[0])} — Sumi Viewer`
+            ? tr('app.readerWindowTitle', { title: route.title ?? stem(route.paths[0]) })
             : 'Sumi Viewer';
     void sumi.app.setTitle(t);
   }, [route]);
@@ -383,18 +417,18 @@ export function App() {
       writeBackTags: async (items) => {
         if (!items.length) return;
         try {
-          const r = await busy('正在写回标签', () => writeBackToFiles(items, editorRef.current?.path ?? undefined));
+          const r = await busy(tr('app.writingBack'), () => writeBackToFiles(items, editorRef.current?.path ?? undefined));
           await Promise.all(items.map((it) => library.refresh(it.path)));
-          const parts = [`MCOMIC ${r.mcomic} 本`, `随行 JSON ${r.sidecar} 本`];
-          if (r.unchanged) parts.push(`已在文件里 ${r.unchanged} 本`);
+          const parts = [tr('app.writeBackMcomic', { n: r.mcomic }), tr('app.writeBackSidecar', { n: r.sidecar })];
+          if (r.unchanged) parts.push(tr('app.writeBackUnchanged', { n: r.unchanged }));
           toast(
             r.errors.length
-              ? `写回完成（${parts.join(' · ')}），${r.errors.length} 本失败：${r.errors[0]}`
-              : `已写回：${parts.join(' · ')}`,
+              ? tr('app.writeBackFailedSome', { parts: parts.join(' · '), n: r.errors.length, error: r.errors[0] })
+              : tr('app.writeBackDone', { parts: parts.join(' · ') }),
             r.errors.length ? 'error' : 'ok',
           );
         } catch (e) {
-          toast(`写回失败：${(e as Error).message}`, 'error');
+          toast(tr('app.writeBackFailed', { error: (e as Error).message }), 'error');
         }
       },
     }),
@@ -425,7 +459,9 @@ export function App() {
                   style={{ width: progress.p?.total ? `${(progress.p.done / progress.p.total) * 100}%` : undefined }}
                 />
               </div>
-              <div className="progress-sub">{progress.p?.total ? `${progress.p.done} / ${progress.p.total}` : '请稍候…'}</div>
+              <div className="progress-sub">
+                {progress.p?.total ? `${progress.p.done} / ${progress.p.total}` : tr('common.loading')}
+              </div>
             </div>
           </div>
         )}

@@ -10,6 +10,7 @@ const suites = [
   'desktop-folder-import',
   'desktop-folder-return',
   'desktop-rating',
+  'desktop-i18n',
   'reader-edges',
   'quality-check',
   'theme-shots',

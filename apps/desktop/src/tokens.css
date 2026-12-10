@@ -53,8 +53,11 @@
   --ease: cubic-bezier(0.2, 0, 0, 1);
 
   /* 字体 */
+  /* 中日文各自在系统里的首选字体都列上：只要有一款存在，字形就按该语言渲染。
+     Windows 上若无「Yu Gothic UI」再退到「Microsoft YaHei UI」，不至于把日文画成中文字形。 */
   --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC',
-    'Microsoft YaHei UI', 'Noto Sans CJK SC', system-ui, sans-serif;
+    'Hiragino Sans', 'Yu Gothic UI', 'Microsoft YaHei UI', 'Meiryo', 'Noto Sans CJK SC',
+    'Noto Sans CJK JP', system-ui, sans-serif;
   --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'JetBrains Mono', Consolas, monospace;
 
   /* 控件高度 */

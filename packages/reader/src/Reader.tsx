@@ -5,6 +5,7 @@ import { setExternalNav } from './external';
 import { parsePageInput } from './jump';
 import type { BookSource, PageSize } from './sources';
 import { Icon } from './icons';
+import { t } from './i18n';
 
 export type ReaderMode = 'auto' | 'single' | 'double' | 'scroll';
 export type ReaderFit = 'contain' | 'width';
@@ -138,7 +139,7 @@ function PageImage({ cache, index, target, style }: { cache: PageCache; index: n
   if (state === 'error')
     return (
       <div className="sumi-page sumi-page-error" style={style}>
-        <span>第 {index + 1} 页已损坏或无法解码</span>
+        <span>{t('reader.brokenPage', { n: index + 1 })}</span>
       </div>
     );
   if (!state)
@@ -895,16 +896,16 @@ export function Reader(props: ReaderProps) {
       : `${page + 1}`;
 
   const modes: { k: ReaderMode; label: string; icon: keyof typeof Icon }[] = [
-    { k: 'auto', label: '自动', icon: 'auto' },
-    { k: 'single', label: '单页', icon: 'single' },
-    { k: 'double', label: '双页', icon: 'double' },
-    { k: 'scroll', label: '条漫', icon: 'scroll' },
+    { k: 'auto', label: t('reader.auto'), icon: 'auto' },
+    { k: 'single', label: t('reader.single'), icon: 'single' },
+    { k: 'double', label: t('reader.double'), icon: 'double' },
+    { k: 'scroll', label: t('reader.scroll'), icon: 'scroll' },
   ];
 
   return (
     <div ref={rootRef} className={`sumi-reader ${ui ? 'ui-on' : 'ui-off'} ${tiny ? 'tiny' : ''}`}>
       {n === 0 ? (
-        <div className="sumi-empty">这本书没有页面</div>
+        <div className="sumi-empty">{t('reader.noPages')}</div>
       ) : mode === 'scroll' ? (
         <ScrollView
           source={source}
@@ -936,7 +937,7 @@ export function Reader(props: ReaderProps) {
 
       <div className="sumi-topbar" onPointerDown={(e) => e.stopPropagation()}>
         {onClose && (
-          <button className="sumi-btn" title="返回 (Esc)" onClick={onClose}>
+          <button className="sumi-btn" title={t('reader.back')} onClick={onClose}>
             {Icon.back}
           </button>
         )}
@@ -947,7 +948,7 @@ export function Reader(props: ReaderProps) {
           {compact ? (
             <button
               className="sumi-btn"
-              title="切换模式"
+              title={t('reader.switchMode')}
               onClick={() => setSettings({ mode: modes[(modes.findIndex((m) => m.k === settings.mode) + 1) % modes.length].k })}
             >
               {Icon[modes.find((m) => m.k === settings.mode)!.icon]}
@@ -969,15 +970,15 @@ export function Reader(props: ReaderProps) {
           )}
           <button
             className="sumi-btn sumi-dir"
-            title={rtl ? '右→左（日漫）' : '左→右'}
+            title={rtl ? t('reader.rtlJune') : t('reader.ltr')}
             onClick={() => setSettings({ direction: rtl ? 'ltr' : 'rtl' })}
           >
-            {rtl ? '右→左' : '左→右'}
+            {rtl ? t('reader.rtl') : t('reader.ltr')}
           </button>
           {mode !== 'scroll' && (
             <button
               className={`sumi-btn ${settings.fit === 'width' ? 'active' : ''}`}
-              title={settings.fit === 'width' ? '适配宽度' : '适配页面'}
+              title={settings.fit === 'width' ? t('reader.fitWidth') : t('reader.fitPage')}
               onClick={() => setSettings({ fit: settings.fit === 'width' ? 'contain' : 'width' })}
             >
               {settings.fit === 'width' ? Icon.fitWidth : Icon.fitPage}
@@ -986,7 +987,7 @@ export function Reader(props: ReaderProps) {
           {onBookmarksChange && (
             <button
               className={`sumi-btn ${marked ? 'active' : ''}`}
-              title={marked ? '当前页已加书签' : '书签'}
+              title={marked ? t('reader.bookmarked') : t('reader.bookmark')}
               onClick={() => setMarksOpen((o) => !o)}
             >
               {marked ? Icon.bookmarkOn : Icon.bookmark}
@@ -994,7 +995,7 @@ export function Reader(props: ReaderProps) {
           )}
           {actions}
           {!compact && (
-            <button className="sumi-btn" title="全屏 (F)" onClick={toggleFullscreen}>
+            <button className="sumi-btn" title={t('reader.fullscreen')} onClick={toggleFullscreen}>
               {Icon.fullscreen}
             </button>
           )}
@@ -1003,18 +1004,18 @@ export function Reader(props: ReaderProps) {
 
       {edge && (edge.kind === 'start' || !props.nextBook) && (
         <div className="sumi-edge-hint" role="status" key={edge.at}>
-          {edge.kind === 'end' ? '已经是最后一页' : '已经是第一页'}
+          {edge.kind === 'end' ? t('reader.lastPage') : t('reader.firstPage')}
         </div>
       )}
       {edge?.kind === 'end' && props.nextBook && (
-        <div className="sumi-next" role="dialog" aria-label="下一卷" onPointerDown={(e) => e.stopPropagation()}>
+        <div className="sumi-next" role="dialog" aria-label={t('reader.nextVolume')} onPointerDown={(e) => e.stopPropagation()}>
           {props.nextBook.cover ? (
             <img className="sumi-next-cover" src={props.nextBook.cover} alt="" draggable={false} />
           ) : (
             <div className="sumi-next-cover sumi-next-cover-ph" />
           )}
           <div className="sumi-next-body">
-            <div className="sumi-next-eyebrow">读完了 · 下一卷</div>
+            <div className="sumi-next-eyebrow">{t('reader.finished')}</div>
             <div className="sumi-next-title" title={props.nextBook.title}>
               {props.nextBook.title}
             </div>
@@ -1028,9 +1029,9 @@ export function Reader(props: ReaderProps) {
                 props.nextBook?.open();
               }}
             >
-              继续阅读
+              {t('reader.continueReading')}
             </button>
-            <button className="sumi-next-dismiss" title="关闭 (Esc)" onClick={() => setEdge(null)}>
+            <button className="sumi-next-dismiss" title={t('reader.close')} onClick={() => setEdge(null)}>
               ×
             </button>
           </div>
@@ -1045,7 +1046,7 @@ export function Reader(props: ReaderProps) {
             inputMode="numeric"
             enterKeyHint="go"
             value={jumpDraft}
-            aria-label="跳转到页"
+            aria-label={t('reader.jumpToPage')}
             onChange={(e) => setJumpDraft(e.target.value)}
             onFocus={(e) => e.target.select()}
             onBlur={() => setJumpOpen(false)}
@@ -1058,7 +1059,7 @@ export function Reader(props: ReaderProps) {
         ) : (
           <button
             className="sumi-pageno"
-            title="点击输入页码跳转"
+            title={t('reader.pageInputHint')}
             onClick={() => {
               setJumpDraft(String(page + 1));
               setJumpOpen(true);
@@ -1082,15 +1083,15 @@ export function Reader(props: ReaderProps) {
 
       {marksOpen && onBookmarksChange && (
         <div className="sumi-panel" onPointerDown={(e) => e.stopPropagation()}>
-          <div className="sumi-panel-title">书签</div>
+          <div className="sumi-panel-title">{t('reader.bookmarks')}</div>
           <button
             className="sumi-panel-row primary"
             onClick={() => editMarks((list) => toggleBookmark(list, currentId))}
           >
-            {marked ? '取消当前页书签' : `收藏当前页（第 ${page + 1} 页）`}
+            {marked ? t('reader.removeBookmark') : t('reader.addBookmark', { n: page + 1 })}
           </button>
           {(bookmarks ?? []).length === 0 ? (
-            <div className="sumi-panel-empty">还没有书签</div>
+            <div className="sumi-panel-empty">{t('reader.noBookmarks')}</div>
           ) : (
             (bookmarks ?? []).map((id) => {
               const idx = source.pageIds.indexOf(id);
@@ -1099,18 +1100,18 @@ export function Reader(props: ReaderProps) {
                   <button
                     className="sumi-panel-row sumi-panel-page"
                     style={{ background: 'transparent', padding: 0 }}
-                    title={idx < 0 ? '该页已不在文件中' : `跳到第 ${idx + 1} 页`}
+                    title={idx < 0 ? t('reader.goneFromFile') : t('reader.jumpToN', { n: idx + 1 })}
                     onClick={() => {
                       if (idx < 0) return;
                       jumpTo(idx);
                       setMarksOpen(false);
                     }}
                   >
-                    {idx < 0 ? '已失效' : `第 ${idx + 1} 页`}
+                    {idx < 0 ? t('reader.invalid') : t('reader.pageN', { n: idx + 1 })}
                   </button>
                   <button
                     className="sumi-panel-del"
-                    title="删除书签"
+                    title={t('reader.deleteBookmark')}
                     style={{ border: 0, background: 'transparent' }}
                     onClick={() => editMarks((list) => removeBookmark(list, id))}
                   >
