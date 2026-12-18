@@ -95,7 +95,7 @@ dependencies = [
 
 [[package]]
 name = "mcomic_shell"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "image",
  "ruzstd",
