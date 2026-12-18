@@ -27,3 +27,14 @@
 # 保留行号，便于线上崩溃定位
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
+
+# SMB：jcifs-ng 的 NTLM 认证要 MD4，由 BouncyCastle 提供。BC 按类名字符串注册算法
+# （如 org.bouncycastle.jcajce.provider.digest.MD4$Digest），R8 看不出这些类被用到会直接裁掉，
+# 正式包里就报 "no such algorithm: MD4 for provider BC"。调试包不压缩，所以只有 release 出问题。
+-keep class org.bouncycastle.** { *; }
+-dontwarn org.bouncycastle.**
+# jcifs-ng 自己也靠反射加载协议实现与配置项
+-keep class jcifs.** { *; }
+-dontwarn jcifs.**
+-dontwarn javax.servlet.**
+-dontwarn org.slf4j.**
