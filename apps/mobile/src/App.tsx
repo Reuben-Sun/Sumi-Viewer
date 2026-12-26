@@ -16,6 +16,7 @@ import appIcon from './assets/icon.png';
 import { TrashView } from './TrashView';
 import { LockScreen } from './LockScreen';
 import { lockStore, useLock } from './lockStore';
+import { visibleScreen } from './lock';
 import { refreshTheme, watchSystemTheme } from './theme';
 import { t, useT } from './i18n';
 
@@ -264,6 +265,10 @@ export function App() {
   useEffect(() => {
     if (!files.native) return;
     const h = CapApp.addListener('backButton', () => {
+      if (locked && lock.enabled) {
+        void CapApp.minimizeApp();
+        return;
+      }
       if (fabOpen) setFabOpen(false);
       else if (tagPicker) setTagPicker(false);
       else if (pop) setPop(null);
@@ -280,7 +285,7 @@ export function App() {
     return () => {
       void h.then((x) => x.remove());
     };
-  }, [closeReader, sheet, searching, smbOpen, settingsOpen, trashOpen, pop, tagPicker, fabOpen]);
+  }, [closeReader, sheet, searching, smbOpen, settingsOpen, trashOpen, pop, tagPicker, fabOpen, locked, lock.enabled]);
 
   // 离开应用 → 上锁；回来必须重新画手势（严格：不留宽限期）
   useEffect(() => {
@@ -411,6 +416,12 @@ export function App() {
     }, 450);
   };
 
+  // 锁优先于阅读器：正在看书时切后台再回来，先看手势盘。
+  // 阅读器不卸载（只是被锁屏盖住），解锁后还在原来那一页，不会跳回打开时的页。
+  const screen = visibleScreen(locked, lock.enabled, !!opened);
+  const lockView =
+    screen === 'lock' ? <LockScreen mode={{ kind: 'unlock', onDone: () => setLocked(false) }} /> : null;
+
   if (opened)
     return (
       <div className="m-reader">
@@ -464,17 +475,11 @@ export function App() {
             />
           </div>
         )}
+        {lockView}
       </div>
     );
 
-  // 锁定中：不渲染任何内容，只给手势盘
-  if (locked && lock.enabled) {
-    return (
-      <div className="m-app">
-        <LockScreen mode={{ kind: 'unlock', onDone: () => setLocked(false) }} />
-      </div>
-    );
-  }
+  if (lockView) return <div className="m-app">{lockView}</div>;
 
   return (
     <div className="m-app">

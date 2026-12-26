@@ -116,3 +116,17 @@ export function isLockRecord(v: unknown): v is LockRecord {
   const r = v as Partial<LockRecord>;
   return typeof r.salt === 'string' && typeof r.hash === 'string' && typeof r.iterations === 'number' && r.iterations > 0;
 }
+
+/**
+ * 当前该显示哪一屏。
+ *
+ * 锁的优先级必须高于阅读器：正在看书时退到后台再回来，先看手势盘，
+ * 而不是继续渲染阅读页（否则按一下返回才弹手势，等于没锁）。
+ */
+export type Screen = 'lock' | 'reader' | 'shelf';
+
+export function visibleScreen(locked: boolean, lockEnabled: boolean, hasOpenedBook: boolean): Screen {
+  if (locked && lockEnabled) return 'lock';
+  if (hasOpenedBook) return 'reader';
+  return 'shelf';
+}

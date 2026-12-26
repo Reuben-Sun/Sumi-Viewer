@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cooldownMs, createLock, isLockRecord, isValidPattern, normalizePattern, patternKey, verifyLock } from '../src/lock';
+import { cooldownMs, createLock, isLockRecord, isValidPattern, normalizePattern, patternKey, verifyLock, visibleScreen } from '../src/lock';
 
 // 测试用低迭代，跑得快
 const FAST = 1000;
@@ -104,5 +104,25 @@ describe('失败惩罚', () => {
 
   it('最多 60 秒，不会涨到不可用', () => {
     expect(cooldownMs(20)).toBe(60_000);
+  });
+});
+
+describe('锁屏优先级', () => {
+  it('正在阅读时退到后台再回来，必须先显示锁屏而不是阅读页', () => {
+    expect(visibleScreen(true, true, true)).toBe('lock');
+  });
+
+  it('锁屏盖在阅读页上，解锁后还能回到阅读', () => {
+    expect(visibleScreen(false, true, true)).toBe('reader');
+  });
+
+  it('没开手势密码时不受影响', () => {
+    expect(visibleScreen(true, false, true)).toBe('reader');
+    expect(visibleScreen(true, false, false)).toBe('shelf');
+  });
+
+  it('书架上也一样要解锁', () => {
+    expect(visibleScreen(true, true, false)).toBe('lock');
+    expect(visibleScreen(false, true, false)).toBe('shelf');
   });
 });
