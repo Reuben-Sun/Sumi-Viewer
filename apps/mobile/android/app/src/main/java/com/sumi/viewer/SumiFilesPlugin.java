@@ -22,8 +22,11 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -40,7 +43,15 @@ import java.util.concurrent.Executors;
  * - open/read/close: 随机读（MCOMIC 只读头部+目录+单页，PDF 按区间读取）
  * - VIEW intent（"用其他应用打开"）：能持久授权则直接引用，否则复制到应用私有目录
  */
-@CapacitorPlugin(name = "SumiFiles")
+@CapacitorPlugin(
+        name = "SumiFiles",
+        permissions = {
+            @Permission(
+                alias = "localNetwork",
+                strings = { "android.permission.ACCESS_LOCAL_NETWORK" }
+            )
+        }
+)
 public class SumiFilesPlugin extends Plugin {
     /**
      * 开着手势密码时置位：MainActivity 在 onPause 给窗口加 FLAG_SECURE，
@@ -326,10 +337,45 @@ public class SumiFilesPlugin extends Plugin {
     }
 
 
+    /**
+     * Android 17（API 37）起访问局域网需要运行时权限 ACCESS_LOCAL_NETWORK：
+     * 没有授权时系统直接把发往 192.168.x.x 的连接丢包，jcifs 只会报
+     * "Failed to connect"（等 15 秒超时），看起来像服务器坏了。
+     * 老系统没有这个权限，直接放行。
+     */
+    private boolean ensureLocalNetwork(PluginCall call) {
+        if (android.os.Build.VERSION.SDK_INT < 37) return true;
+        if (getPermissionState("localNetwork") == PermissionState.GRANTED) return true;
+        requestPermissionForAlias("localNetwork", call, "localNetworkResult");
+        return false;
+    }
+
+    @PermissionCallback
+    private void localNetworkResult(PluginCall call) {
+        if (getPermissionState("localNetwork") != PermissionState.GRANTED) {
+            call.reject("需要「本地网络」权限才能访问 SMB 服务器，请在系统设置里允许", "ELOCALNET");
+            return;
+        }
+        // 权限回调在主线程上，网络请求不能在这儿做，丢回 io 线程池
+        final String method = call.getMethodName();
+        io.execute(() -> {
+            switch (method) {
+                case "smbList": smbList(call); break;
+                case "smbOpen": smbOpen(call); break;
+                case "smbStat": smbStat(call); break;
+                case "smbDownload": smbDownload(call); break;
+                case "smbDiscover": smbDiscover(call); break;
+                case "smbAutoConfig": smbAutoConfig(call); break;
+                default: call.reject("未知的 SMB 操作");
+            }
+        });
+    }
+
     // ───────────────────────── SMB ─────────────────────────
     /** 列 SMB 目录：漫画浏览用，返回目录项 + 是否能连上 */
     @PluginMethod
     public void smbList(PluginCall call) {
+        if (!ensureLocalNetwork(call)) return;
         String host = call.getString("host");
         String share = call.getString("share");
         if (host == null || host.isEmpty() || share == null || share.isEmpty()) {
@@ -363,6 +409,7 @@ public class SumiFilesPlugin extends Plugin {
     /** 打开 SMB 文件 → 句柄（随机读，与本地文件共用同一套 handle 与 /_sumi/read 快通道） */
     @PluginMethod
     public void smbOpen(PluginCall call) {
+        if (!ensureLocalNetwork(call)) return;
         String host = call.getString("host");
         String share = call.getString("share");
         String path = call.getString("path");
@@ -388,6 +435,7 @@ public class SumiFilesPlugin extends Plugin {
     /** 探测单个文件（导入前校验存在性与大小） */
     @PluginMethod
     public void smbStat(PluginCall call) {
+        if (!ensureLocalNetwork(call)) return;
         String host = call.getString("host");
         String share = call.getString("share");
         String path = call.getString("path");
@@ -415,6 +463,7 @@ public class SumiFilesPlugin extends Plugin {
      */
     @PluginMethod
     public void smbDownload(PluginCall call) {
+        if (!ensureLocalNetwork(call)) return;
         String host = call.getString("host");
         String share = call.getString("share");
         String path = call.getString("path");
@@ -565,6 +614,7 @@ public class SumiFilesPlugin extends Plugin {
     /** 局域网里自动找 SMB 服务器（mDNS + NetBIOS 广播） */
     @PluginMethod
     public void smbDiscover(PluginCall call) {
+        if (!ensureLocalNetwork(call)) return;
         int timeout = call.getInt("timeoutMs", 3000);
         try {
             java.util.List<SmbDiscover.Found> found = SmbDiscover.discover(getContext(), timeout);
@@ -588,6 +638,7 @@ public class SumiFilesPlugin extends Plugin {
     /** 给好凭据后自动配好共享与目录：用户只需要记账号密码 */
     @PluginMethod
     public void smbAutoConfig(PluginCall call) {
+        if (!ensureLocalNetwork(call)) return;
         String host = call.getString("host");
         if (host == null || host.isEmpty()) {
             call.reject("需要服务器地址");

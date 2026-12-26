@@ -13,6 +13,9 @@
 -keepclassmembers class * {
     @com.getcapacitor.annotation.ActivityCallback <methods>;
 }
+-keepclassmembers class * {
+    @com.getcapacitor.annotation.PermissionCallback <methods>;
+}
 
 # 本应用的原生插件与拦截路由（FileHandles 被 WebView 客户端直接引用，保险起见整体保留）
 -keep class com.sumi.viewer.SumiFilesPlugin { *; }
